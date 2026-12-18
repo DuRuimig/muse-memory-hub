@@ -1,0 +1,20 @@
+{
+  "name": "muse-memory-hub",
+  "version": "1.0.1",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "description": "MUSE — Zero-dependency 4-vault isolated AI Agent memory hub & deterministic 100% verbatim lossless session relay engine (MCP + Hooks + SQLite FTS5).",
+  "scripts": {
+    "test": "node --no-warnings tests/verify-rc2-seal.mjs",
+    "demo": "node --no-warnings scripts/demo-walkthrough.mjs",
+    "ingest": "node --no-warnings src/ingestor.mjs",
+    "cli": "node --no-warnings src/cli.mjs",
+    "mcp": "node --no-warnings src/mcp-server.mjs",
+    "sync": "node --no-warnings src/adapter-sync.mjs",
+    "http": "node --no-warnings --expose-gc --max-semi-space-size=2 --max-old-space-size=48 src/http-server.mjs",
+    "verify:rc2": "node --no-warnings tests/verify-rc2-seal.mjs"
+  }
+}

@@ -1,0 +1,4 @@
+{"type":"USER_INPUT","step_index":1,"created_at":"2026-12-02T22:15:00Z","content":"<USER_REQUEST>\n今晚不写代码，梳理一下近期亲密关系依恋安全感、情绪内耗与自我接纳边界 [DIARY_CANARY_8842]\n</USER_REQUEST>"}
+{"type":"PLANNER_RESPONSE","step_index":2,"created_at":"2026-12-02T22:15:12Z","input_tokens":4200,"response":"我们一步步把情绪触发点与关系边界拆开看，不急于否定自己的感受 [DIARY_CANARY_8842]。"}
+{"type":"USER_INPUT","step_index":3,"created_at":"2026-12-02T22:18:00Z","content":"<USER_REQUEST>\n记住：当感到焦虑或委屈时先暂停高强度争论，给自己留出冷静窗口 [DIARY_CANARY_8842]\n</USER_REQUEST>"}
+{"type":"PLANNER_RESPONSE","step_index":4,"created_at":"2026-12-02T22:18:10Z","input_tokens":5600,"response":"已整理为个人成长备忘：识别焦虑信号 -> 暂停即时对抗 -> 稳定后再真诚沟通。"}

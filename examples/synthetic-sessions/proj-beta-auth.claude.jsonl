@@ -1,0 +1,2 @@
+{"sessionId":"claude-demo-beta-auth","cwd":"/workspace/proj-beta/auth","timestamp":"2026-12-01T10:00:00Z","type":"user","content":"In proj-beta/auth, we use OAuth2 PKCE + HttpOnly session cookies (no JWTs). Always run `npx vitest run src/auth --pool=forks`."}
+{"sessionId":"claude-demo-beta-auth","cwd":"/workspace/proj-beta/auth","timestamp":"2026-12-01T10:00:15Z","type":"assistant","content":"Understood for proj-beta/auth: OAuth2 PKCE HttpOnly cookie session flow enforced; test suite locked to `npx vitest run src/auth --pool=forks`."}

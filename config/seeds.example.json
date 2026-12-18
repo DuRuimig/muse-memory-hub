@@ -1,0 +1,34 @@
+{
+  "seeds": [
+    {
+      "id": "seed:shared-gpu-workflow",
+      "vault": "work_research",
+      "category": "compute_env",
+      "project_scope": "shared-infra",
+      "title": "Tiered Compute Workflow: Local Apple Silicon + Cloud A100 Cluster",
+      "content": "1. Local Workstation (24 GB Unified Memory): Interactive debugging, unit test suites, and small-batch profiling.\n2. Cloud GPU Node (A100 80 GB): Large-batch training, ablation sweeps, and distributed checkpoint evaluation (pack datasets as tarballs before transfer).",
+      "source_platform": "hub",
+      "source_ref": "config/seeds.example.json"
+    },
+    {
+      "id": "seed:proj-alpha-conventions",
+      "vault": "work_research",
+      "category": "project_state",
+      "project_scope": "proj:/workspace/proj-alpha",
+      "title": "[Project · proj-alpha] Auth Service & API Contract Rules",
+      "content": "• Bound strictly to /workspace/proj-alpha (never injected into unrelated repositories).\n• Run `node --test tests/auth.test.mjs` with ephemeral SQLite sandboxes before committing.",
+      "source_platform": "hub",
+      "source_ref": "config/seeds.example.json"
+    },
+    {
+      "id": "seed:vision-benchmark-latex",
+      "vault": "work_research",
+      "category": "project_state",
+      "project_scope": "proj:/workspace/vision-benchmark",
+      "title": "[Project · vision-benchmark] Reproducible Metrics & Double-Column Table Layout",
+      "content": "• Bound strictly to /workspace/vision-benchmark.\n• Every reported PSNR/SSIM table must trace back to a deterministic evaluation script under scripts/eval_*.py.",
+      "source_platform": "hub",
+      "source_ref": "config/seeds.example.json"
+    }
+  ]
+}

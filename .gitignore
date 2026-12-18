@@ -1,0 +1,20 @@
+# Local runtime databases, relay scrolls & backups (NEVER commit user memory data)
+data/
+backups/
+releases/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Local user configuration & personal seed overrides
+config/*.local.json
+.env
+.env.local
+
+# OS & editor metadata
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+*.tmp.*
+node_modules/

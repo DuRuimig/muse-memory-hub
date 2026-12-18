@@ -1,0 +1,25 @@
+{
+  "obsidianDirs": [
+    {
+      "path": "~/Documents/KnowledgeVault/EngineeringNotes",
+      "defaultVault": "auto"
+    }
+  ],
+  "projectSlugAliases": {
+    "proj-alpha": ["proj-alpha", "alpha-gateway"],
+    "proj-beta": ["proj-beta", "beta-billing"],
+    "vision-benchmark": ["vision-benchmark", "nerf-eval"]
+  },
+  "academyScopes": [
+    "科研与学习",
+    "academic-research",
+    "proj:/workspace/vision-benchmark"
+  ],
+  "atelierScopes": [
+    "muse-memory-hub",
+    "olympus-suite",
+    "compute-infra",
+    "shared-infra",
+    "proj:/workspace/proj-alpha"
+  ]
+}
