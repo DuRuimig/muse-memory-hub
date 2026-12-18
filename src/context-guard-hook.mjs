@@ -139,7 +139,7 @@ try {
 
         denyReason = [
           `[III · MUSE 防爆拦截] 已阻止直接全量读取原始施工日志 (${reportSizeLabel(relay.logSizeKb)}，${peakNote})。`,
-          `MUSE 已为你现场提纯该会话的「100% 用户全部原话 + 每轮终版结论 + 磁盘现存真值文件索引」无损接力卷轴（${reductionNote}约 ~${(relay.relayTokens || 0).toLocaleString('en-US')} tokens），请直接调用 read_file 读取：${relay.relayFilePath}`,
+          `MUSE 已为你现场提纯该会话的「已提取的脱敏用户消息 + 每轮终版结论 + 磁盘现存真值文件索引」接力卷轴（${reductionNote}约 ~${(relay.relayTokens || 0).toLocaleString('en-US')} tokens），请直接调用 read_file 读取：${relay.relayFilePath}`,
           `（注：若确需核对某一步原始日志细节，请显式传入 StartLine 与 EndLine 且跨度 <= 45 行。）`
         ].join(' ');
       } catch {
@@ -147,7 +147,7 @@ try {
         if (fallbackPath) {
           denyReason = [
             `[III · MUSE 防爆拦截（Fail-Closed）] 已阻止全量读取原始 transcript* 施工日志（即时重新编译异常，已自动定位至现存历史归档卷轴）。`,
-            `请直接调用 read_file 读取现存无损接力卷轴：${fallbackPath}`,
+            `请直接调用 read_file 读取现存接力卷轴：${fallbackPath}`,
             `（或显式传入 StartLine 与 EndLine 且跨度 <= 45 行按需分段查阅原始日志。）`
           ].join(' ');
         } else {

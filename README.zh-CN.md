@@ -2,32 +2,22 @@
 
 [English](./README.md) | **简体中文**
 
-> **零第三方依赖、四舱物理隔离的跨端 AI Agent 记忆总线与 100% 用户原话确定性无损接力引擎。**
-> 基于 Node.js 22+ 原生标准库构建（`node:sqlite` WAL + Trigram FTS5、`node:zlib` Zstandard、JSON-RPC 2.0 Stdio MCP），全栈 **`0` 个 npm 依赖**、静默物理内存占用 **`< 26 MiB`**，内置 **5 大隔离测试套件（300+ 项确定性断言）**。
+MUSE 将 Claude Code、Codex、Gemini 和 ZCode 的本地会话编入 SQLite 索引。编码助手可以按项目检索历史决策，Gemini/Antigravity 还可以导出精简的 Markdown 交接文件。
+
+用 `npm run demo` 即可体验合成示例。下图为可选的 Olympus 界面，本仓库提供记忆服务、命令行工具与钩子。
 
 ![MUSE 刚体记忆圣瓮与双语手札界面（联动 Olympus 可视化内殿实机画面）](./docs/screenshots/muse-sanctum-urn.png)
 
 ---
 
-## 一、解决的核心上下文工程痛点（Why MUSE?）
+## 一、演示验证了什么
 
-在同时深度使用多种 AI 编程与科研工具（**Claude Code**、**OpenAI Codex**、**Gemini / Antigravity**、**ZCode**）的长周期研发中，传统 Agent 记忆与上下文压缩方案普遍存在四类结构性失效：
+1. **分区权限**。同一会话从个人话题切回编程后，路由结果会排除私密记录。四个分区共用一个 SQLite 数据库，界面授权和助手授权分表记录。
+2. **项目边界**。两个仓库都有 `auth` 模块，路由器根据目录选择相应规则，并检查名称前缀相同的相邻目录。
+3. **会话交接**。编译器按 64 KiB 分块读取 JSONL，过滤工具日志，替换命中规则的凭据，再对导出的用户文本计算 SHA-256。演示检查两段消息，包括末尾制表符及模拟凭据的替换结果。
+4. **日志读取**。Gemini/Antigravity 的 `PreToolUse` 钩子对匹配日志路径的 `read_file` 和 `view_file` 请求检查范围。未指定范围或跨度超过 45 行时拒绝读取。自动交接还会检查未结束的任务。
 
-1. **黑盒 LLM 摘要压缩导致约束丢失与草稿幻觉**：
-   常规 `/compact` 或大模型对话摘要会在不知不觉中丢弃数学公式细节、命令行参数、边界不变量与否定性指令（如“严禁修改某模块”），甚至将中间报错废稿与最终定稿代码混为一谈。
-   - **MUSE 方案**：**零 LLM 幻觉确定性流式提纯（`compileLosslessRelay`）**。以 `64 KiB` 有状态 `StringDecoder('utf8')` 流式解析数 MB 级 IDE 原始 JSONL 日志，物理剥离 `95%+` 的中间工具输出、堆栈废料与重试草稿；在先经 12 类密钥脱敏后，将**用户每一轮全部原话逐字节封存**（完整保留前导缩进、中英文、4 字节 Emoji 与尾部制表符）于 `<!-- MUSE_VERBATIM_USER turn=N bytes=B sha256=... -->` 校验锚点内，并附每轮终版结论与磁盘现存真值文件索引。
-
-2. **工程研发与私密心绪记忆跨场景串味**：
-   单一扁平记忆库极易在写代码或跑实验时把私人日记、亲密关系复盘注入上下文，或通过“总条目数减去公开数”泄露私密记忆规模。
-   - **MUSE 方案**：**四舱物理隔离 + 单调隐私锁（Monotonic Privacy Lock `0 -> 1`）**。物理划分为 `global_base`（通用协作底座）、`work_research`（科研与工程项目舱）、`personal_inner`（`SANCTUARY` 私密心绪舱，默认锁闭）与 `raw_archive`（四端历史冷归档）。在 `work_code_research` 与 `general_chat` 意图下从 SQL 层硬性屏蔽 `personal_inner`，严格执行**零计数侧信道**（`lockedCount: null`）与**逐字节一致 `404 NOT_FOUND`**；即使上一轮因探讨自我成长解锁了私密舱，下一轮一旦切回写代码，立即在事务内剥离授权（`C01` 每轮交集降级）。
-
-3. **同名模块跨项目串味（`proj-alpha/auth` vs. `proj-beta/auth`）**：
-   纯稠密向量检索面对不同仓库下的同名模块（如 `auth`、`train`、`config`）或同标题规则（如《测试运行规范》）极易发生跨项目张冠李戴。
-   - **MUSE 方案**：**目录边界严格隔离 + 作用域哈希主键**。`passesProjectScopeIsolation` 对 `proj:/abs/path` 执行 `path.resolve` 目录边界匹配（杜绝 `/workspace/training-notes` 误触 `/workspace/train` 的前缀子串漏洞），维护 23 个泛目录词屏蔽表（禁止 `train`、`test`、`src`、`docs` 等普通英文单词退化唤醒项目记忆），并对捕捉规则采用 `cap:sha1(vault + normScope + cleanTitle)` 独立编码，确保同名规则跨项目读写互不覆盖、零串味。
-
-4. **全量读日志瞬间撑爆上下文 & 异步任务挂起期间抢跑封卷**：
-   新窗口 Agent 若直接对旧窗口百 KB 乃至数 MB 的 `transcript_full.jsonl` 调用无界 `read_file`，一次调用即可吞噬 `20 万+` tokens；而当主会话启动后台异步命令或子代理（`invoke_subagent`）短暂进入 `IDLE` 等待唤醒时，常规 `Stop` 钩子若抢跑建新窗，则会漏掉唤醒后的收尾轮次。
-   - **MUSE 方案**：**双重运行时护栏**——**`PreToolUse` Fail-Closed 原始日志防爆闸**（拦截单次 `> 45` 行的 `transcript*` 读取并自动重定向至高纯度 `.md` 接力卷轴；`<= 45` 行精确排障放行）+ **`< 2 ms` 真·完全收尾门禁（True Quiescent Idle Guard）**（同步核查在途后台任务、存活子代理 `RUN_STATE_RUNNING` 与 `undelivered/` 高优待投递唤醒，确认连续静默后才通过 4+1 道持久化门禁封卷交接）。
+演示脚本重复[合成样本](./examples/synthetic-sessions/long-debug-session.gemini.jsonl)中的诊断日志。一次运行中，**275.0 KiB 的 JSONL** 导出为 **3.4 KiB 的 Markdown**，导出文件的字节数减少 **98.8%**，未计附属文件。演示另列 **99.7%**，用样本预置的 248,000 个词元作为基准，与按输出字符数估算的约 831 个词元比较。这个比例不能说明实际模型用量或费用。
 
 ---
 
@@ -43,21 +33,21 @@ flowchart TB
   end
 
   subgraph Guardrails["双重运行时护栏与增量生命周期钩子"]
-    LH["双端统一生命周期钩子<br/>(已注入 ID 去重 · 0 重复 Token · AGENTS.md 自动避让)"]
-    CG["PreToolUse 原始日志防爆闸<br/>(transcript*.jsonl >45 行无条件 Fail-Closed 拦截)"]
-    QG["真·完全收尾门禁 & 自动接力守候器<br/>(<2ms 异步任务/子代理探针 + 4+1 道建窗安全门禁)"]
+    LH["生命周期钩子<br/>记忆 ID 和项目指令去重"]
+    CG["Gemini 日志读取检查<br/>每次最多 45 行"]
+    QG["自动交接检查<br/>未完成任务与子代理状态"]
   end
 
-  subgraph Core["MUSE 核心引擎（0 npm 依赖 · Node.js 22+ 标准库）"]
+  subgraph Core["MUSE 核心引擎（0 npm 依赖 · Node.js 标准库）"]
     MCP["JSON-RPC 2.0 Stdio MCP 服务端<br/>(5 个严格白名单工具)"]
     HTTP["可选独立本地 REST 服务<br/>(--max-old-space-size=48 · 窗口级 SHA-256 能力令牌)"]
     RC["确定性作用域路由器 & 凭据脱敏器<br/>(12 类密钥掩码 + 每轮分舱交集鉴权)"]
-    RE["流式无损接力编译器<br/>(64KiB StringDecoder UTF-8 + 逐轮 SHA-256 原话锚点 + 多代谱系折叠)"]
+    RE["流式接力编译器<br/>UTF-8 解码与脱敏文本 SHA-256 校验"]
   end
 
   subgraph Storage["本地主权存储层（0600 严格权限）"]
     DB[("SQLite WAL + Trigram FTS5<br/>• global_base（通用协作底座）<br/>• work_research（proj:/path 严格目录隔离）<br/>• personal_inner（单调隐私锁 privacy_lock=1）<br/>• raw_archive（数据库级原子 FTS5 触发器）")]
-    RL["不可变接力卷轴与大文件侧车归档<br/>data/relays/<uuid>.md (.tmp + fsync + .prev)"]
+    RL["Markdown 交接文件与大文件侧车归档<br/>data/relays/<uuid>.md (.tmp + fsync + .prev)"]
   end
 
   CC & CX & GM & ZC --> MCP
@@ -72,33 +62,35 @@ flowchart TB
 
 ---
 
-## 三、30 秒零依赖快速验证（Quick Start）
+## 三、快速验证
 
-**环境要求**：macOS 或 Linux，**Node.js `>= 22.5.0`**（直接使用内置 `node:sqlite` 与 `node:zlib` Zstandard）。无需 `npm install`，无需外部数据库进程，无需任何云端 API Key。
+实测环境为 macOS arm64、**Node.js 26.4.0**。`engines` 按内置 [SQLite](https://nodejs.org/api/sqlite.html) 和 [Zstandard](https://nodejs.org/api/zlib.html) 的可用版本声明，其他版本与系统尚未逐一验证。以下命令无需安装 npm 包或提供 API 密钥。
 
 ```bash
 git clone https://github.com/DuRuimig/muse-memory-hub.git
 cd muse-memory-hub
 
-# 1. 一键运行 4 大核心名场面沙箱对比演示（os.tmpdir() 临时库，约 170 ms）
+# 运行四个合成示例
 npm run demo
 
-# 2. 运行完整 5 大套件 / 304 项确定性封版回归测试（含 48 MiB 堆压测与 FD 零泄漏校验，约 20 s）
+# 运行独立回归测试
 npm test
 ```
 
-> **零宿主机污染承诺**：`npm run demo` 与 `npm test` 全程在 `os.tmpdir()` 隔离沙箱目录与临时随机端口（`127.0.0.1:0`）内执行，退出前自动清理并强制校验 `./data/` 与 `~/Desktop` **零测试写入**。
+演示使用临时文件。独立测试请保持 `OLYMPUS_ROOT` 未设置。一次独立运行通过 5 套测试，执行 304 次断言，其中包含循环中的重复检查。文件描述符检查报告 `leakedFds = 0`。
+
+**可选联合测试**。指定 `OLYMPUS_ROOT` 并提供 Playwright 和 Chromium 后可增加界面检查。脚本还可能采样本机已有的 macOS 守护进程。一次联合运行中，该进程与临时总线的 10 秒平均合计占用为 64.51 MiB，超过 55 MiB 的测试阈值，该轮未通过。[工程记录](./docs/ARCHITECTURE_AND_AUDIT_CASES.md)说明了各指标的测量范围。
 
 ---
 
 ## 四、MCP 客户端与 Hooks 配置指南
 
-MUSE 通过 [`src/mcp-server.mjs`](./src/mcp-server.mjs) 提供常驻仅 `~10.7 MiB` 的原生 JSON-RPC 2.0 Stdio MCP 服务，严格通过白名单暴露 **5 个工具**：
+[MCP 服务](./src/mcp-server.mjs)通过标准输入输出提供五个工具。
 
 | MCP 工具名 | 核心职责与安全边界契约 |
 | :--- | :--- |
-| `memory_auto_route` | 按 `(intent, topic, cwd, session_id)` 执行每轮分舱路由。`work_code_research` 与 `general_chat` 硬性物理隔离 `personal_inner`；缺少真实 `session_id` 时永不解锁私密舱；自动按 `cwd` 目录边界过滤 `proj:*`。 |
-| `memory_search_history` | 基于 SQLite `trigram` FTS5（`>= 3` 字符毫秒级中英子串匹配）与参数化 `LIKE`（`1~2` 字符）检索四端归档。MCP 入口强制 `callerAllowInner: false`，未获当前会话私密授权时传入 `includePersonalInner: true` 绝不可越权提权。 |
+| `memory_auto_route` | 按 `(intent, topic, cwd, session_id)` 执行每轮分舱路由。`work_code_research` 与 `general_chat` 按权限排除 `personal_inner`；缺少 `session_id` 时默认锁定私密舱；自动按 `cwd` 目录边界过滤 `proj:*`。 |
+| `memory_search_history` | 基于 SQLite `trigram` FTS5（`>= 3` 字符中英子串匹配）与参数化 `LIKE`（`1~2` 字符）检索四端归档。MCP 入口强制 `callerAllowInner: false`，`includePersonalInner: true` 还需当前会话具备私密访问权限。 |
 | `memory_capture_signal` | 先经 `redactSecrets` 清洗 12 类私钥/API Key/Bearer 凭据并限制 `<= 2,400` 字，按规范化 `project_scope` 计算 SHA-1 幂等主键并遵守单调 `privacy_lock`。 |
 | `memory_refresh_archive` | 在 SQLite 写事务外分批流式扫描本地 Codex（`.jsonl` + `.jsonl.zst`，带 `32 MiB` 解压炸弹上限）、Claude Code、Gemini、ZCode 及可选 `MUSE_OBSIDIAN_DIRS` 笔记，校验 FTS5 双向零差集，仅返回公开条目统计。 |
 | `memory_get_handoff` | 校验规范 UUID 及最多 64 代祖先链隐私状态（任一祖先含私密锁统一抛 `未找到对应记忆条目`），默认 `includeMarkdown: false` 返回卷轴路径、`relaySha256` 与逐轮校验计数，引导 Agent 按需精读卷轴文件。 |
@@ -155,14 +147,14 @@ args = ["--no-warnings", "/ABSOLUTE/PATH/TO/muse-memory-hub/src/mcp-server.mjs"]
 }
 ```
 
-> **防损原子配置巡检工具**：MUSE 内置手写 TOML 状态机语法校验器与 3 代滚动备份原子落盘同步器（遇到用户损坏的配置文件立即 `PARSE_ABORT_ERROR` 中止保护，绝不暴力覆盖）：
+> 修改客户端配置前，可先检查本地接入情况。
 > ```bash
 > node --no-warnings src/adapter-sync.mjs inspect
 > ```
 
-### 4. 本地个性化扩展（可选，100% 脱离源码硬编码）
+### 4. 本地扩展
 
-公开版仓库不含任何个人路径或内置私人种子卡片。如需挂载本地 Markdown / Obsidian 笔记目录、扩展项目别名或导入自定义种子记忆：
+导入 Markdown、Obsidian 笔记或自定义记忆前，请先检查本地数据来源。
 1. 复制 [`config/muse.config.example.json`](./config/muse.config.example.json) 为 `config/muse.config.local.json`（已被 `.gitignore` 忽略），或设置环境变量 `MUSE_OBSIDIAN_DIRS`；
 2. 复制 [`config/seeds.example.json`](./config/seeds.example.json) 为 `config/seeds.local.json`（已被 `.gitignore` 忽略），执行 `npm run ingest`。
 
@@ -172,28 +164,26 @@ args = ["--no-warnings", "/ABSOLUTE/PATH/TO/muse-memory-hub/src/mcp-server.mjs"]
 
 | 架构决策维度 | MUSE 采用的机制 | 工程权衡依据 |
 | :--- | :--- | :--- |
-| **长会话跨窗交接** | 确定性流式提纯 + 逐轮 `SHA-256` 用户原话锚点 | 彻底消除黑盒 LLM 摘要压缩的延迟、Token 成本与约束幻觉；在剥离 `95%~99%` 工具日志废料的同时，数学级保证用户原话 `100%` 零篡改。 |
-| **热路径检索引擎** | SQLite WAL + `FTS5(tokenize='trigram')` + 目录边界过滤器 | 在 `< 48 MiB` V8 堆约束下实现 `< 2 ms` 检索延迟，无需下载百 MB 向量模型权重，原生支持中英文任意子串匹配；配合 SQLite `AFTER INSERT/UPDATE/DELETE` 触发器根除孤儿索引。 |
-| **桌面阅览 vs. 会话鉴权** | 物理分表：`ui_window_tokens`（窗口短期能力令牌）vs. `session_scopes` | 彻底闭合多窗口并发侧信道（`C01`）：在可视化界面临时解锁阅览私密手札，绝不会污染后台并发运行的任何代码 Agent 会话。 |
-| **第三方依赖策略** | 全栈 `0` npm 依赖（纯 Node.js 22 标准库自研） | 零供应链投毒攻击面，多年后 `git clone` 仍可零构建一步运行，且在 `--max-old-space-size=48` 极限堆上限下内存曲线完全可预测。 |
+| 会话交接 | 流式提取并校验脱敏后的文本 | 无需调用模型。被过滤的内容无法从 Markdown 还原。 |
+| 检索 | SQLite FTS5 与目录过滤 | 在本地运行，召回结果取决于用词和项目路径。 |
+| 授权 | `ui_window_tokens` 和 `session_scopes` 分表记录 | 界面解锁不会自动授予编程会话相同权限。 |
+| 依赖 | Node.js 内置模块 | 独立运行无需安装 npm 包。需注意运行时版本，可选界面测试另需浏览器工具。 |
 
 ---
 
 ## 六、已知边界与演进路线图（Limitations & Roadmap）
 
-我们坚持诚实界定每一项机制的能力边界，不夸大适用范围：
-
 1. **词法级 Trigram FTS5 与稠密语义检索的边界**：
-   当前热路径刻意采用确定性 `trigram` FTS5 + 作用域/关键词加权而非稠密向量检索（Dense Embeddings），以换取 `< 2 ms` 钩子响应、零模型体积与零跨项目语义幻觉。代价是当查询词与历史原文完全无字面子串交集（纯近义词改写）时无法召回。*演进方向*：规划可选的离线混合重排插件（如基于 `sqlite-vec` 的冷归档语义召回），但严格限定在已通过 `(vault, project_scope)` 确定性鉴权过滤后的子集内执行。
+   检索依赖字符片段和关键词权重。若记录中只写了“登录”，搜索“身份验证”可能找不到它。
 2. **单机同 UID 威胁模型边界**：
-   数据库 `0600` 权限、窗口级 SHA-256 能力令牌与本地 `Origin` / `X-Olympus-UI` 校验，旨在防御跨 AI 会话上下文串味、浏览器跨站请求探测与私密计数侧信道；**不声称**防御已获得当前操作系统同一 `uid` 任意文件读取权限的本地恶意进程。
+   同一系统账号下的进程可能直接读取数据库及导出文件。规则脱敏也可能漏掉个人信息或未知格式的凭据，公开前需另行检查。
 3. **自动水位探针与客户端日志格式耦合边界**：
-   `55% / 72% / 74% / 90%` 自动水位探针与 `PreToolUse` 日志防爆闸原生针对 Gemini / Antigravity `brain/<uuid>/.system_generated/logs/transcript*.jsonl` 设计；Claude Code、Codex 与 ZCode 当前通过统一生命周期钩子、5 个 MCP 工具与多格式流式归档器协同工作。*演进方向*：为 Claude Code 与 Codex 原生会话 JSONL 扩展同构的逐轮 SHA-256 无损接力卷轴编译器。
+   目前原生接力编译和日志读取检查面向 Gemini/Antigravity。其他客户端可使用归档或 MCP 工具，钩子支持各有差异。客户端日志格式变化可能影响提取结果。
 
-关于核心状态机不变量及 RC1 → RC2 独立对抗性代码审计的 **4 个典型工程缺陷闭环案例**，详见 **[`docs/ARCHITECTURE_AND_AUDIT_CASES.md`](./docs/ARCHITECTURE_AND_AUDIT_CASES.md)**。
+另见[四个工程案例与回归验证](./docs/ARCHITECTURE_AND_AUDIT_CASES.md)。
 
 ---
 
 ## 七、开源许可（License）
 
-本项目采用 [MIT License](./LICENSE) 开源。Copyright (c) 2026 Ruiming Du (DuRuimig)。
+本项目采用 [MIT License](./LICENSE) 开源，开发过程中使用了 AI 编程工具辅助。Copyright (c) 2026 Ruiming Du (DuRuimig)。

@@ -151,7 +151,7 @@ function buildRelayContinuationPrompt({ title, conversationId, relayFilePath, is
   return [
     `我们接续上一个${kindLabel}（《${title}》，会话 \`${conversationId}\`）继续推进。`,
     RESEARCH_HANDOFF_VERBATIM_CLAUSE,
-    `1. 请先直接用 \`read_file\` 读取 MUSE 已提纯的「100% 用户原话 + 终版结论 + 磁盘真值索引」无损接力卷轴：\`${relayFilePath}\`（严禁读取原始 \`transcript*.jsonl\`）；`,
+    `1. 请先直接用 \`read_file\` 读取 MUSE 已提纯的「脱敏用户消息 + 终版结论 + 文件索引」接力卷轴：\`${relayFilePath}\`（严禁读取原始 \`transcript*.jsonl\`）；`,
     `2. 对照卷轴第二节的磁盘现存终版文件只读核实当前状态（不要擅自执行修改操作，严禁只输出“已完整读取、已核对”之类的空洞回执）；`,
     `3. 承接上一窗口最后一轮收尾对话与结论，完整向我输出总结描述：① 你对当前工作的核心理解与已锁定边界（确认无理解偏差）；② 我们目前已经做了哪些事（已落盘成果与当前运行现状）；③ 后面还要做什么事（未来步骤与待推进选项），确认对齐后再继续后续工作。`
   ].join('\n');
@@ -1037,7 +1037,7 @@ export async function inspectConversationQuiescence(
 }
 
 /**
- * Lossless verbatim user prompt extractor (closes C06):
+ * User prompt extractor with redaction (closes C06):
  * 1. Extracts ALL `<USER_REQUEST>...</USER_REQUEST>` blocks (joining multiple blocks with `\n\n`);
  * 2. Strips ONLY the single outer framing newline `<USER_REQUEST>\r?\n` and `\r?\n</USER_REQUEST>` added by the wrapper;
  * 3. Preserves 100% of leading/trailing spaces, indentation, blank lines, and genuinely empty `""` inputs (NEVER `.trim()`!);
@@ -1572,7 +1572,7 @@ export function inspectConversation(conversationId, summaryMeta = null) {
 
   if (currentTurn) finalizeCurrentTurn(currentTurn);
 
-  // Measure pure dialogue tokens (100% verbatim user prompts + untruncated final replies)
+  // Measure pure dialogue tokens (redacted user prompts + untruncated final replies)
   const pureDialogueTokens = dialogueTurns.reduce(
     (acc, t) =>
       acc +
@@ -1717,7 +1717,7 @@ function parseOwnTurnsFromRelayScroll(relayFilePath) {
     const parentMatch = raw.match(/-\s+\*\*续接前序会话\*\*：`([0-9a-f-]{36})`/i);
     const parentHint = parentMatch && isValidCanonicalUuid(parentMatch[1]) ? parentMatch[1].toLowerCase() : '';
 
-    const sec3Idx = raw.indexOf('## 三、100% 用户原话');
+    const sec3Idx = raw.search(/^## 三、(?:100% 用户原话|脱敏用户消息)/m);
     if (sec3Idx < 0) return { turnBlocks: [], parentHint };
 
     const afterHeadingNl = raw.indexOf('\n', sec3Idx);
@@ -1852,7 +1852,7 @@ function buildAncestorLineageAndZeroSection(cid, immediateParentCid, {
   zeroLines.push('## 零、前序接力会话链完整谱系与分卷索引');
   zeroLines.push('');
   zeroLines.push(
-    `> 本会话承接前序共 **\`${ancestorsChronological.length}\`** 代无损接力链。每一代独立原话卷轴均已固化落盘于 \`data/relays/\`（即使旧会话 \`brain/<cid>\` 目录被删除亦 100% 永久可追溯）：`
+    `> 本会话承接前序共 **\`${ancestorsChronological.length}\`** 代会话接力链。各代接力卷轴保存于 \`data/relays/\`（请单独备份所需文件）：`
   );
   zeroLines.push('');
 
@@ -1889,7 +1889,7 @@ function buildAncestorLineageAndZeroSection(cid, immediateParentCid, {
   if (taggedTurns.length > 0) {
     if (totalDialogueBytes <= MAX_ANCESTOR_INLINE_BYTES) {
       zeroLines.push(
-        `### 前序全链 100% 原话内联汇总（共 ${ancestorsChronological.length} 代 / ${taggedTurns.length} 轮，总计 ${totalDialogueBytes} bytes <= 64 KiB，零截断完整内联）`
+        `### 前序会话已提取消息汇总（共 ${ancestorsChronological.length} 代 / ${taggedTurns.length} 轮，总计 ${totalDialogueBytes} bytes <= 64 KiB，零截断完整内联）`
       );
       zeroLines.push('');
       for (const tt of taggedTurns) {
@@ -1920,12 +1920,12 @@ function buildAncestorLineageAndZeroSection(cid, immediateParentCid, {
       );
 
       zeroLines.push(
-        `### 前序近期原话整轮无损内联（已按整轮边界完整内联最近 ${selectedChrono.length} 轮 / ${usedBytes} bytes；前序更早 ${omittedCount} 轮请按上方分卷索引直接 \`read_file\` 查阅独立卷轴）`
+        `### 前序近期消息整轮内联（已按整轮边界完整内联最近 ${selectedChrono.length} 轮 / ${usedBytes} bytes；前序更早 ${omittedCount} 轮请按上方分卷索引直接 \`read_file\` 查阅独立卷轴）`
       );
       zeroLines.push('');
       if (omittedAncestors.length > 0) {
         zeroLines.push(
-          `> **[分卷直读指引]** 前序全链对话合计 \`${totalDialogueBytes} bytes\`（超过单卷 64 KiB 内联上限）。为严守零截断原则（绝不从轮次中间截断字符），更早世代完整一字未删原话请直接用 \`read_file\` 读取对应独立卷轴：` +
+          `> **[分卷直读指引]** 前序全链对话合计 \`${totalDialogueBytes} bytes\`（超过单卷 64 KiB 内联上限）。为严守零截断原则（绝不从轮次中间截断字符），更早会话的消息请直接用 \`read_file\` 读取对应独立卷轴：` +
             omittedAncestors.map((a) => `Gen ${a.generation}: \`${a.relayPath}\``).join(' ； ')
         );
         zeroLines.push('');
@@ -2101,7 +2101,7 @@ function parseWorkspaceCwdSimple(workspaceUris = '') {
 
 /**
  * Deterministically compiles the Lossless Verbatim Relay Scroll (`data/relays/<cid>.md`):
- * 0 LLM fuzzy summarization, 100% verbatim user prompts + final turn conclusions + live disk truth index,
+ * 0 LLM fuzzy summarization, redacted user prompts + final turn conclusions + live disk truth index,
  * cycle-safe ancestor continuation chain (`A -> B -> C`), atomic `.tmp` + `fsync` + `.prev` publish,
  * and `relay_manifests` SHA-256 verification (closes C03, C06, C07, C11, M06, N05).
  */
@@ -2158,8 +2158,8 @@ export function compileLosslessRelay(conversationId, optsOrDepth = {}) {
         }
       } catch {}
 
-      const titleMatch = markdown.match(/^#\s+III\s*·\s*MUSE\s*无损原话接力卷轴\s*—\s*(.+)$/m);
-      const reductionMatch = markdown.match(/(?:实测上下文缩减率|已物理剥离)\s+\*\*`([\d.]+)%`\*\*/);
+      const titleMatch = markdown.match(/^#\s+III\s*·\s*MUSE\s*(?:无损原话|会话)接力卷轴\s*—\s*(.+)$/m);
+      const reductionMatch = markdown.match(/(?:估算上下文缩减率|实测上下文缩减率|已物理剥离)\s+\*\*`([\d.]+)%`\*\*/);
       const peakUnknown = markdown.includes('源日志未记录 token 计数器') || markdown.includes('源峰值未知');
       const title =
         (titleMatch ? titleMatch[1].trim() : summaries.get(cid)?.title) || `会话 ${cid.slice(0, 8)}`;
@@ -2387,7 +2387,7 @@ export function compileLosslessRelay(conversationId, optsOrDepth = {}) {
       : null;
 
   const lines = [];
-  lines.push(`# III · MUSE 无损原话接力卷轴 — ${report.title}`);
+  lines.push(`# III · MUSE 会话接力卷轴 — ${report.title}`);
   lines.push('');
   lines.push(`- **源会话 ID**：\`${report.conversationId}\``);
   lines.push(`- **接力世代**：\`Gen ${relayGeneration + 1}\`（已续接 \`${relayGeneration}\` 次）`);
@@ -2400,12 +2400,12 @@ export function compileLosslessRelay(conversationId, optsOrDepth = {}) {
       `- **原窗口峰值负载**：\`${report.observedPeakTokens.toLocaleString('en-US')} / ${report.budgetTokens.toLocaleString('en-US')} tokens (${report.peakFillPct}%)\``
     );
     lines.push(
-      `- **去废料后净体积**：\`~${report.pureDialogueTokens.toLocaleString('en-US')} tokens\`（实测上下文缩减率 **\`${prelimReductionPct}%\`**，已剥离中间废代码草稿、终端刷屏与作废预览图，**100% 保留用户全部原话**）`
+      `- **去废料后净体积**：\`~${report.pureDialogueTokens.toLocaleString('en-US')} tokens\`（估算上下文缩减率 **\`${prelimReductionPct}%\`**，已剥离中间废代码草稿、终端刷屏与作废预览图，**校验范围为提取并脱敏后的用户消息**）`
     );
   } else {
     lines.push(`- **原窗口峰值负载**：\`未知（源日志未记录 token 计数器）\``);
     lines.push(
-      `- **去废料后净体积**：\`~${report.pureDialogueTokens.toLocaleString('en-US')} tokens\`（源峰值未知，不虚构缩减百分比；**100% 保留用户全部原话**）`
+      `- **去废料后净体积**：\`~${report.pureDialogueTokens.toLocaleString('en-US')} tokens\`（源峰值未知，不虚构缩减百分比；**校验范围为提取并脱敏后的用户消息**）`
     );
   }
   lines.push(
@@ -2413,7 +2413,7 @@ export function compileLosslessRelay(conversationId, optsOrDepth = {}) {
   );
   lines.push('');
   lines.push('> [!IMPORTANT] **新窗口防幻觉铁律**');
-  lines.push('> 1. 下方第三节收录了用户在源窗口发出的**每一句完整原话（100% 零裁剪，含首尾空白、缩进与空输入标记）**及每轮最终定稿回复，所有细节要求、审美否决与边界约束均以此为准。');
+  lines.push('> 1. 第三节按轮次列出提取到的用户消息及终版回复。用户消息的字节数与 SHA-256 在脱敏后计算，无法证明所有输入均被提取。请核对当前要求，重要资料仍需单独备份。');
   lines.push('> 2. 代码实现与视觉资产**一律以下方第二节列出的磁盘现存终版文件与 `data/relay-artifacts/` 归档为唯一真值**；切勿再去读取源会话的原始 `transcript*.jsonl`。');
   lines.push('> 3. 继续开发时请严格遵守「切断式开发纪律」：修改既有文件用 `edit_file` 局部替换；批量读旧代码、排错与多图筛选派发 `invoke_subagent` 隔离执行。');
   lines.push('');
@@ -2460,7 +2460,7 @@ export function compileLosslessRelay(conversationId, optsOrDepth = {}) {
   }
   lines.push('');
 
-  lines.push(`## 三、100% 用户原话与每轮终版结论时间轴（共 ${report.userTurnCount} 轮）`);
+  lines.push(`## 三、脱敏用户消息与每轮终版结论时间轴（共 ${report.userTurnCount} 轮）`);
   lines.push('');
 
   let matchedTurns = 0;
@@ -2469,7 +2469,7 @@ export function compileLosslessRelay(conversationId, optsOrDepth = {}) {
     const statusBadge = turn.status === 'in_progress' ? ' [未完结进行中轮次]' : '';
     lines.push(`### 第 ${turnNumber} 轮${statusBadge}`);
     lines.push(
-      `**【用户原话（100% 完整保留 · bytes=${turn.userBytes} · sha256=${turn.userSha256}）】**`
+      `**【脱敏用户消息（校验信息 · bytes=${turn.userBytes} · sha256=${turn.userSha256}）】**`
     );
 
     if (turn.userBytes === 0) {
@@ -3005,7 +3005,7 @@ async function executeRelaySpawnFlow(
   // Pre-validate Gate 1 before calling CreateConversation so corrupt sources never spawn orphan child windows
   if (!dryRunNoPrompt && (relay.verifiedComplete !== true || !existsSync(relay.relayFilePath))) {
     throw new Error(
-      `[Gate 1 失败] 无损卷轴未通过完整性校验 (verifiedComplete=${relay.verifiedComplete}, corruptedLines=${relay.corruptedLines})`
+      `[Gate 1 失败] 接力卷轴未通过完整性校验 (verifiedComplete=${relay.verifiedComplete}, corruptedLines=${relay.corruptedLines})`
     );
   }
 
@@ -3054,18 +3054,18 @@ async function executeRelaySpawnFlow(
   const canSafelyDeleteOld = emergencyBlockingReasons.length === 0;
   const emergencyAsyncNotice = !canSafelyDeleteOld
     ? [
-        `> ⚠️ **[源窗口后台动作未完结保底提醒]** 源窗口已达 \`${displayPeakPct}%\` 极限水位触发保底接力，但后台仍有未完结动作（\`${emergencyBlockingReasons.join(', ')}\`）。源窗口**暂未**标记为 \`[已接力可删]\`，请待上述后台动作跑完落盘后再删除源窗口。`,
+        `> ⚠️ **[源窗口后台动作未完结保底提醒]** 源窗口已达 \`${displayPeakPct}%\` 极限水位触发保底接力，但后台仍有未完结动作（\`${emergencyBlockingReasons.join(', ')}\`）。源窗口**暂未**标记为 \`[已接力可删]\`，请保留源窗口并核对交接资料。`,
         ``
       ]
     : [];
 
   const autoBootstrapPrompt = [
-    `[III · MUSE 自动无损继承会话（${isResearch ? '科研' : '工程'}防幻觉交接） — 源窗口《${cleanOldTitle}》(\`${cid}\`, 峰值 \`${displayPeakPct}%\`)]`,
+    `[III · MUSE 自动接力会话（${isResearch ? '科研' : '工程'}防幻觉交接） — 源窗口《${cleanOldTitle}》(\`${cid}\`, 峰值 \`${displayPeakPct}%\`)]`,
     ...emergencyAsyncNotice,
     RESEARCH_HANDOFF_VERBATIM_CLAUSE,
     ``,
-    `请按以下无损接力规范立即执行初始化（只读核验、不要执行修改操作，严禁只输出“已完整读取、已核对”之类的空洞回执，汇报完毕后停下等待我的确认与下一步指令）：`,
-    `1. 直接用 \`read_file\` 读取已独立封存的 100% 原话无损接力卷轴：\`${relay.relayFilePath}\`（含源窗口共 ${relay.verbatimTurnCount || '全部'} 轮完整原话与前序脉络；严禁读取原始 \`transcript*.jsonl\`）；`,
+    `请按以下会话接力规范立即执行初始化（只读核验、不要执行修改操作，严禁只输出“已完整读取、已核对”之类的空洞回执，汇报完毕后停下等待我的确认与下一步指令）：`,
+    `1. 直接用 \`read_file\` 读取已独立封存的 会话接力卷轴：\`${relay.relayFilePath}\`（含源窗口共 ${relay.verbatimTurnCount || '全部'} 轮提取的消息与前序脉络；严禁读取原始 \`transcript*.jsonl\`）；`,
     `2. 核对卷轴第二节列出的磁盘现存终版代码/文档/状态文件路径（以磁盘现存文件为唯一真值）；`,
     `3. 严格按上述防幻觉交接要求，承接上一窗口最后一轮收尾对话与结论向我完整输出总结描述：① 总结并描述你对当前工作的核心理解（目标、技术/设计路线、已锁定边界及上一轮收尾落点），确认没有理解偏差；② 总结我们已经做了哪些事（对照已落盘成果与当前真实状态）；③ 列清楚后面还要做什么事（未来步骤规划与当前待推进节点）；并在末尾核实源窗口是否已通过完整性门禁标为可安全清理。`
   ].join('\n');
@@ -3151,12 +3151,12 @@ async function executeRelaySpawnFlow(
   // Gate 1: Verified complete lossless scroll & SHA-256 on disk
   if (relay.verifiedComplete !== true || !existsSync(relay.relayFilePath)) {
     throw new Error(
-      `[Gate 1 失败] 无损卷轴未通过完整性校验 (verifiedComplete=${relay.verifiedComplete}, corruptedLines=${relay.corruptedLines})`
+      `[Gate 1 失败] 接力卷轴未通过完整性校验 (verifiedComplete=${relay.verifiedComplete}, corruptedLines=${relay.corruptedLines})`
     );
   }
   const diskRelaySha = computeFileSha256Sync(relay.relayFilePath);
   if (diskRelaySha !== relay.relaySha256) {
-    throw new Error('[Gate 1 失败] 磁盘无损卷轴 SHA-256 与编译清单不一致');
+    throw new Error('[Gate 1 失败] 磁盘接力卷轴 SHA-256 与编译清单不一致');
   }
 
   // Gate 2: Persist `relay_parent:${childId}` in SQLite WITHOUT swallowing errors
@@ -3536,9 +3536,9 @@ export async function processRelayJob(
 }
 
 /**
- * Compiles 100% verbatim lossless relay scroll (`data/relays/<cid>.md`) outside Antigravity's `brain/` folder,
+ * Compiles a redacted relay scroll (`data/relays/<cid>.md`) outside Antigravity's `brain/` folder,
  * creates a brand-new inherited Antigravity conversation preserving project & model, sends the initial
- * lossless handoff prompt, and tags the old conversation title `[已接力可删]` only after all 4 durability gates pass.
+ * handoff prompt, and tags the old conversation title `[已接力可删]` only after all 4 durability gates pass.
  */
 export async function spawnInheritedConversation(
   sourceConversationId,

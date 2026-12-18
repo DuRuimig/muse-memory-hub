@@ -345,7 +345,7 @@ async function handleMuseApiRequest(req, urlObj) {
     const guards = inspectGuardStatus();
     return {
       deity: 'muse',
-      title: 'III · MUSE — 四舱记忆与无损接力引擎',
+      title: 'III · MUSE — 分区记忆与会话接力',
       status: 'sanctum_active',
       hubRootPresent: fs.existsSync(HUB_ROOT),
       sanctuaryLocked: !callerAllowInner,
@@ -356,7 +356,7 @@ async function handleMuseApiRequest(req, urlObj) {
         'raw_archive（四端历史冷归档）'
       ],
       guards,
-      notes: '已激活四舱会话级屏蔽闸、单窗短暂解锁令牌、PreToolUse 原始日志防爆拦截与 100% 原话无损接力引擎。',
+      notes: '已激活四舱会话级屏蔽闸、单窗短暂解锁令牌、PreToolUse 原始日志防爆拦截与 脱敏消息接力。',
       updatedAt: new Date().toISOString()
     };
   }

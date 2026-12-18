@@ -414,7 +414,7 @@ async function callMcpSession(sandbox, requests, extraEnv = {}) {
 function parseVerbatimTurnsFromMarkdown(md, { ownSectionOnly = false } = {}) {
   let targetMd = md;
   if (ownSectionOnly) {
-    const sec3Idx = md.indexOf('## 三、100% 用户原话');
+    const sec3Idx = md.indexOf('## 三、脱敏用户消息');
     if (sec3Idx >= 0) {
       targetMd = md.slice(sec3Idx);
     }
@@ -2454,7 +2454,7 @@ async function runSuite4() {
 }
 
 // ============================================================================
-// SUITE 5: 48 MiB Heap Stress, Aborted Font Stream FD Check, Legacy LaunchAgent,
+// SUITE 5: 48 MiB Old-Space Stress, Aborted Font Stream FD Check, Legacy LaunchAgent,
 //          Headless Desktop Viewport Geometry & Dual-Process ri_phys_footprint
 // Covers: C11, M10, M11, M16, M17, N04 (plus browser C05/M14 verification)
 // ============================================================================
@@ -2934,7 +2934,7 @@ mServer.unref();
         ? 'OLYMPUS_ROOT not set (standalone muse-memory-hub repository mode)'
         : 'playwright-core or local Chromium binary not configured';
       console.log(`       [SKIP] Optional Olympus frontend DOM geometry check skipped: ${skipReason}.`);
-      console.log('              (Set OLYMPUS_ROOT=/path/to/olympus/app to enable frontend DOM checks; running all core 48 MiB heap, FD leak, and silent footprint assertions.)');
+      console.log('              (Set OLYMPUS_ROOT=/path/to/olympus/app to enable frontend DOM checks; running all core 48 MiB old-space, FD leak, and silent footprint assertions.)');
       viewportTelemetry = {
         skipped: true,
         reason: skipReason
@@ -3054,10 +3054,9 @@ mServer.unref();
     );
 
     const liveBudgetAssertionSkipped = true;
-    const liveBudgetAssertionSkipReason =
-      'USER_ACCEPTED_MULTI_DEITY_HOST_BOUNDARY: Live OlympusBus co-hosts ZEUS + HERMES + MUSE engines ' +
-      `(measured ${liveCombinedMiB} MiB; OlympusUI open=${olympusUiOpen}). Global multi-deity host budget belongs to ` +
-      'OLYMPUS root project; MUSE v1.0 strictly enforces its own isolated silent baseline (< 55.0 MiB).';
+    const liveBudgetAssertionSkipReason = liveBusPid > 0
+      ? 'The live multi-service bus is outside the 55 MiB silent test budget.'
+      : 'Live OlympusBus not sampled.';
 
     const telemetrySummary = {
       silentBudgetMiB: 55.0,
@@ -3071,9 +3070,11 @@ mServer.unref();
         liveBusPid > 0 ? Math.round((liveCombinedMiB - 55.0) * 100) / 100 : null,
       isolatedSilentMeets55MiBBudget: silentCombinedAvgMiB < 55.0 && silentCombinedSettledMiB < 55.0,
       note:
-        `MUSE isolated silent baseline avg=${silentCombinedAvgMiB} MiB / settled=${silentCombinedSettledMiB} MiB ` +
-        `(< 55.0 MiB budget, PASSED). Live multi-deity host (ZEUS+HERMES+MUSE, OlympusUI open=${olympusUiOpen}) ` +
-        `combined=${liveCombinedMiB} MiB (exceeds 55.0 MiB single-module line; known multi-deity host variance accepted by user, owned by OLYMPUS).`,
+        `${daemonPid > 0 ? 'Detected daemon + test bus' : 'Standalone test server'} ` +
+        `avg=${silentCombinedAvgMiB} MiB / final=${silentCombinedSettledMiB} MiB ` +
+        `(< 55 MiB budget). ` +
+        (liveBusPid > 0 ? `Live host sample=${liveCombinedMiB} MiB. ` : '') +
+        liveBudgetAssertionSkipReason,
       liveDaemonPid: daemonPid,
       liveBusPid,
       isolatedSilentBusPid,
@@ -3091,7 +3092,7 @@ mServer.unref();
     };
 
     suiteResults.push({
-      suite: 'Suite 5 · 48 MiB Heap Stress, Aborted Font FDs, Legacy Retirement, Desktop DOM & ri_phys_footprint',
+      suite: 'Suite 5 · 48 MiB Old-Space Stress, Aborted Font FDs, Legacy Retirement, Desktop DOM & ri_phys_footprint',
       ids: ['C11', 'M10', 'M11', 'M16', 'M17', 'N04'],
       ok: true,
       elapsedMs: Date.now() - t0,

@@ -2,32 +2,22 @@
 
 **English** | [简体中文](./README.zh-CN.md)
 
-> **Zero-dependency, four-vault physically isolated AI Agent memory bus & deterministic 100% verbatim lossless session relay engine.**
-> Built natively on Node.js 22+ (`node:sqlite` WAL + Trigram FTS5, `node:zlib` Zstandard, JSON-RPC 2.0 Stdio MCP) with **`0` third-party npm packages**, **`< 26 MiB` silent resident footprint**, and **300+ deterministic sandbox assertions**.
+MUSE indexes local coding sessions from Claude Code, Codex, Gemini and ZCode. It lets an agent look up decisions within a project and resume a Gemini/Antigravity session from a filtered Markdown file.
+
+**Try `npm run demo`** with synthetic data. The screenshot shows the optional Olympus interface. This repository supplies the memory service, command-line tools and hooks.
 
 ![MUSE Memory Urn & Bilingual Marginalia View (when paired with Olympus Sanctum UI)](./docs/screenshots/muse-sanctum-urn.png)
 
 ---
 
-## 1. Why MUSE? (Real Context-Engineering Pain Points Solved)
+## 1. What the demo checks
 
-Developers who work across multiple AI Coding Agents (**Claude Code**, **OpenAI Codex**, **Gemini / Antigravity**, **ZCode**) hit four structural failures in long-horizon engineering and research workflows:
+1. **Private context.** A coding turn excludes private notes even after a personal turn. Four logical scopes share a SQLite database. Window access and agent permissions use separate records.
+2. **Project boundaries.** Two repositories have the same `auth` module. The router selects rules by directory, including a check for similarly named sibling folders.
+3. **Session handoff.** The compiler reads JSONL in 64 KiB chunks, filters tool output and redacts recognized secrets. It hashes the exported user text. The demo checks two messages, including a trailing tab and a masked sample token.
+4. **Transcript reads.** The Gemini/Antigravity `PreToolUse` hook checks `read_file` and `view_file` for recognized transcript paths. It rejects unbounded reads and spans over 45 lines. A separate watcher checks for pending work before an automatic handoff.
 
-1. **Black-Box LLM Compaction Hallucinates Constraints**:
-   Standard `/compact` or LLM-generated conversation summaries silently drop exact mathematical notations, CLI flags, edge-case invariants, and negative constraints ("do *not* modify module X"), or conflate intermediate failed debugging drafts with the final working code.
-   - **MUSE's Approach**: **Zero-LLM Deterministic Streaming Purification (`compileLosslessRelay`)**. MUSE streams multi-megabyte IDE JSONL logs in `64 KiB` stateful UTF-8 chunks, physically strips `95%+` of intermediate tool dumps and failed retries, and seals **100% of every user prompt byte-for-byte** (preserving indentation, CJK, Emojis, and trailing tabs) inside `<!-- MUSE_VERBATIM_USER turn=N bytes=B sha256=... -->` cryptographic anchors alongside each turn's final settled conclusion and live on-disk truth file index.
-
-2. **Cross-Domain & Personal Privacy Bleed**:
-   A single flat memory store inevitably leaks private personal reflections or relationship notes into coding sessions—or leaks confidential project state across unrelated repositories.
-   - **MUSE's Approach**: **Four-Vault Physical Isolation + Monotonic Privacy Lock (`0 -> 1`)**. Memories are partitioned into `global_base`, `work_research`, `personal_inner` (`SANCTUARY`), and `raw_archive`. Coding and general turns physically exclude `personal_inner` at the SQL layer, enforce **zero count side-channels** (`lockedCount: null`), return byte-identical `404 NOT_FOUND` responses for locked vs. non-existent IDs, and immediately strip `personal_inner` on the very next coding turn (`C01` per-turn intersection).
-
-3. **Same-Name Module Cross-Project Contamination (`proj-alpha/auth` vs. `proj-beta/auth`)**:
-   Vector-similarity retrieval frequently confuses identically named modules (`auth`, `train`, `config`) across different repositories, injecting Project A's test runner or auth conventions into Project B.
-   - **MUSE's Approach**: **Path-Boundary Scope Isolation & Scoped SHA-1 Capture IDs**. `passesProjectScopeIsolation` normalizes `cwd` via `path.resolve` with strict directory boundary checks (`/workspace/training-notes` never false-matches `proj:/workspace/train`), blocks 23 generic folder names (`src`, `app`, `train`, `test`, `docs`) from fuzzy keyword wakeups, and hashes `vault + normScope + cleanTitle` so identically titled rules in two repositories never collide or cross-pollinate.
-
-4. **Context Window Self-Destruction & Premature Async Handoffs**:
-   When a new session tries to inspect a previous session's raw `transcript_full.jsonl` via `read_file`, a single tool call can dump `200,000+` tokens of raw logs into context. Conversely, auto-handoff hooks that trigger immediately when a main agent enters `IDLE` while waiting on background tasks or subagents prematurely seal the session and lose the final wakeup turn.
-   - **MUSE's Approach**: **Dual Runtime Guardrails** — a **Fail-Closed `PreToolUse` Guard** (`> 45` line reads on `transcript*` are denied and redirected to the `~1–3 KiB` lossless relay `.md` scroll) paired with a **`< 2 ms` True Quiescent Idle Guard** that inspects in-flight background tasks, `SUBAGENT_STATE_ALIVE` children, and `undelivered/` high-priority wakeups before sealing a `>= 90%` watermarked session.
+In the [synthetic fixture](./examples/synthetic-sessions/long-debug-session.gemini.jsonl), the demo repeats diagnostic lines to produce **275.0 KiB of JSONL**. The exported Markdown was **3.4 KiB** in one run, a **98.8% byte reduction** excluding sidecar files. The separate 99.7% estimate compares a preset peak of 248,000 tokens with roughly 831 tokens estimated from the output character count. No model usage or billing data was collected.
 
 ---
 
@@ -43,21 +33,21 @@ flowchart TB
   end
 
   subgraph Guardrails["Runtime Context & Lifecycle Guardrails"]
-    LH["Unified Lifecycle Hook<br/>(Incremental 0-Duplicate Injection + AGENTS.md Dedup)"]
-    CG["PreToolUse Explosion Guard<br/>(Fail-Closed >45 Lines on transcript*.jsonl)"]
-    QG["True Quiescent Idle Guard & Auto-Relay Watcher<br/>(<2ms Async Task/Subagent Probe + 4+1 Spawn Gates)"]
+    LH["Lifecycle hook<br/>Deduplicate IDs and project instructions"]
+    CG["Gemini transcript guard<br/>Bounded reads of up to 45 lines"]
+    QG["Handoff watcher<br/>Check pending tasks and subagents"]
   end
 
-  subgraph Core["MUSE Core Engine (0 npm Dependencies · Node.js 22+)"]
+  subgraph Core["MUSE Core Engine (0 npm Dependencies · Node.js)"]
     MCP["JSON-RPC 2.0 Stdio MCP Server<br/>(5 Strictly Whitelisted Tools)"]
     HTTP["Optional Local REST Server<br/>(--max-old-space-size=48 · Per-Window SHA-256 Capability Tokens)"]
     RC["Deterministic Scope Router & Secret Redactor<br/>(12 Credential Patterns + Per-Turn Vault Intersection)"]
-    RE["Streaming Lossless Relay Compiler<br/>(64KiB StringDecoder UTF-8 + Verbatim SHA-256 Anchors + Lineage Folding)"]
+    RE["Streaming relay compiler<br/>UTF-8 decoding and SHA-256 of redacted text"]
   end
 
   subgraph Storage["Local Sovereign Storage (0600 Permissions)"]
     DB[("SQLite WAL + Trigram FTS5<br/>• global_base<br/>• work_research (proj:/path isolated)<br/>• personal_inner (Monotonic privacy_lock=1)<br/>• raw_archive (Atomic FTS5 Triggers)")]
-    RL["Immutable Relay Scrolls & Sidecars<br/>data/relays/<uuid>.md (.tmp + fsync + .prev)"]
+    RL["Markdown handoffs & Sidecars<br/>data/relays/<uuid>.md (.tmp + fsync + .prev)"]
   end
 
   CC & CX & GM & ZC --> MCP
@@ -72,32 +62,34 @@ flowchart TB
 
 ---
 
-## 3. Quick Start (30 Seconds · Zero `npm install`)
+## 3. Run the demo and standalone checks
 
-**Prerequisites**: macOS or Linux with **Node.js `>= 22.5.0`** (uses built-in `node:sqlite` and `node:zlib` Zstandard). No `npm install`, no external database daemon, and no API keys required.
+Tested on macOS arm64 with **Node.js 26.4.0**. The engine range reflects the availability of [SQLite](https://nodejs.org/api/sqlite.html) and [Zstandard](https://nodejs.org/api/zlib.html) in Node. Other releases and operating systems have not been verified here. These commands require no npm packages or API keys.
 
 ```bash
 git clone https://github.com/DuRuimig/muse-memory-hub.git
 cd muse-memory-hub
 
-# 1. Run the 4-scene interactive sandbox walkthrough (~170 ms in os.tmpdir())
+# Run four synthetic scenarios
 npm run demo
 
-# 2. Run the full 5-suite / 304-assertion RC2 final-seal verification harness (~20 s in os.tmpdir())
+# Run the standalone regression suite
 npm test
 ```
 
-> **Zero Host Mutation Guarantee**: Both `npm run demo` and `npm test` execute strictly inside ephemeral `os.tmpdir()` directories and ephemeral localhost ports (`127.0.0.1:0`), verifying `0` writes to `./data/` or `~/Desktop` before exiting.
+The demo uses temporary files. The standalone run passed 5 suites with 304 assertion calls, including repeated checks in loops. The file descriptor check reported `leakedFds = 0`. Leave `OLYMPUS_ROOT` unset for this mode.
+
+**Optional integration.** Pointing `OLYMPUS_ROOT` at Olympus with Playwright and Chromium enables additional browser checks. The test may also sample an existing macOS daemon. In one combined run the daemon and test bus averaged 64.51 MiB over 10 seconds, above the 55 MiB test threshold. That run failed. The [engineering notes](./docs/ARCHITECTURE_AND_AUDIT_CASES.md) describe the measurement boundaries.
 
 ---
 
 ## 4. MCP Client & Hook Integration
 
-MUSE exposes a lightweight (`~10.7 MiB` RSS) JSON-RPC 2.0 Stdio MCP Server at [`src/mcp-server.mjs`](./src/mcp-server.mjs) with 5 strictly whitelisted tools:
+The [MCP server](./src/mcp-server.mjs) exposes five tools over standard input and output.
 
 | MCP Tool | Purpose & Security Contract |
 | :--- | :--- |
-| `memory_auto_route` | Routes memories by `(intent, topic, cwd, session_id)`. Physically blocks `personal_inner` on `work_code_research` / `general_chat` or when `session_id` is omitted; enforces exact directory-prefix isolation for `proj:/abs/path` rules. |
+| `memory_auto_route` | Routes memories by `(intent, topic, cwd, session_id)`. Filters out `personal_inner` on `work_code_research` / `general_chat` or when `session_id` is omitted; enforces exact directory-prefix isolation for `proj:/abs/path` rules. |
 | `memory_search_history` | Searches unified 4-client archive via SQLite `trigram` FTS5 (`>= 3` chars) with parameterized `LIKE` fallback (`1–2` chars). `includePersonalInner: true` cannot escalate privileges unless `session_id` holds an active `personal_inner` grant. |
 | `memory_capture_signal` | Scrubs 12 secret/token formats (`redactSecrets`), caps payload to `<= 2,400` chars, computes project-scoped SHA-1 ID (`cap:*`), and performs monotonic-lock-preserving UPSERT. |
 | `memory_refresh_archive` | Incrementally ingests local Codex (`.jsonl` + `.jsonl.zst` with `32 MiB` bomb ceiling), Claude Code, Gemini, ZCode, and optional `MUSE_OBSIDIAN_DIRS` notes outside SQLite write transactions, returning public-only counts. |
@@ -155,14 +147,14 @@ args = ["--no-warnings", "/ABSOLUTE/PATH/TO/muse-memory-hub/src/mcp-server.mjs"]
 }
 ```
 
-> **Non-Destructive Auto-Sync CLI**: You can inspect or atomically sync local client configurations (with automatic 3-generation `.bak` rotation and strict JSON/TOML syntax validation that aborts rather than overwriting malformed user files) via:
+> Inspect the local adapter configuration before changing it.
 > ```bash
 > node --no-warnings src/adapter-sync.mjs inspect
 > ```
 
 ### D. Optional Local Customization (`config/`)
 
-Public clones contain zero hardcoded personal paths or seeds. To add your own Markdown/Obsidian folders, project aliases, or seed memory cards:
+To add Markdown folders, project aliases or custom seed cards, review the local data sources before running ingestion.
 1. Copy [`config/muse.config.example.json`](./config/muse.config.example.json) to `config/muse.config.local.json` (gitignored) or set `MUSE_OBSIDIAN_DIRS`.
 2. Copy [`config/seeds.example.json`](./config/seeds.example.json) to `config/seeds.local.json` (gitignored) and run `npm run ingest`.
 
@@ -172,25 +164,23 @@ Public clones contain zero hardcoded personal paths or seeds. To add your own Ma
 
 | Decision | Chosen Mechanism | Why This Trade-Off? |
 | :--- | :--- | :--- |
-| **Session Compression** | Deterministic Streaming Extraction + Per-Turn SHA-256 Verbatim Anchors | Eliminates LLM summarization latency, API cost, and constraint-dropping hallucinations. Strips `95%–99%` tool noise while guaranteeing `100%` user-prompt fidelity. |
-| **Hot-Path Retrieval** | SQLite WAL + `FTS5(tokenize='trigram')` + Deterministic Path/Scope Filters | Runs in `< 2 ms` inside a `< 48 MiB` V8 heap with `0` external binaries or embedding API calls. Native CJK + English arbitrary substring matching with zero tokenizer dictionary overhead, paired with database-level `AFTER INSERT/UPDATE/DELETE` triggers for `0` orphan FTS rows. |
-| **UI vs. Agent Auth** | Split Tables: `ui_window_tokens` (SHA-256 capability token) vs. `session_scopes` | Prevents a desktop UI unlock of `SANCTUARY` from ever leaking private memories into a concurrently running coding agent session (`C01` isolation). |
-| **Dependency Policy** | `0` npm packages (Pure Node.js 22 Standard Library) | Zero supply-chain attack surface, instant `git clone` reproducibility across years, and predictable memory behavior under `--max-old-space-size=48`. |
+| Handoff | Stream JSONL and hash redacted text | Preserves checked formatting without a model call. Excluded content cannot be recovered from the Markdown. |
+| Retrieval | SQLite FTS5 with directory filters | Runs locally. Search quality depends on matching terms and correct project metadata. |
+| Access | `ui_window_tokens` and `session_scopes` | An unlocked window does not grant the same access to a coding session. |
+| Dependencies | Built-in Node modules | No npm install for standalone use. The runtime version matters, and the optional browser tests need extra tools. |
 
 ---
 
 ## 6. Known Limitations & Roadmap
 
-We document architectural boundaries explicitly rather than overselling capabilities:
-
 1. **Lexical Trigram FTS5 vs. Dense Semantic Recall**:
-   The hot path deliberately uses deterministic `trigram` FTS5 + keyword/scope scoring instead of dense vector embeddings to guarantee `< 2 ms` latency, zero model download (`0 MB` ONNX/GGUF weights), and zero cross-project semantic hallucination. Synonym queries without lexical overlap (e.g., querying `"authentication"` when a historical note only wrote `"sign-in handshake"`) will not match unless bridged by domain tags. *Roadmap*: optional offline hybrid reranker (`sqlite-vec` cold-archive plugin) restricted strictly within already-authorized `(vault, project_scope)` partitions.
+   Search uses trigrams and keyword weights. A query for “authentication” may miss a note that only mentions “sign-in”.
 2. **Single-User Local Host Threat Model**:
-   SQLite files (`0600`) and per-window capability tokens protect against accidental cross-session AI context bleed, unauthorized localhost browser tab CSRF/Origin probing, and count side-channels. They are **not** designed to defend against a compromised local process running under the same OS `uid` with direct filesystem read access.
+   Treat the database and exported files as private. Processes under the same user account can read files that the account can access. Pattern matching may miss personal data or unfamiliar credentials. Review exports before sharing.
 3. **IDE Transcript Schema Coupling**:
-   Automatic watermark probing (`55% / 72% / 74% / 90%`) and `PreToolUse` transcript guards natively target Gemini/Antigravity `brain/<uuid>/.system_generated/logs/transcript*.jsonl`, while Codex, Claude Code, and ZCode are supported via unified lifecycle hooks, MCP tools, and multi-format batch/incremental ingestion. *Roadmap*: native streaming relay compilers for Claude Code and Codex raw session JSONLs.
+   Native relay compilation and transcript guards currently target Gemini/Antigravity logs. Other clients support ingestion or MCP access, with hooks varying by client. Changes to log formats may affect extraction.
 
-For deep-dive architectural invariants and post-mortem case studies from our adversarial RC1 → RC2 audit closure, see **[`docs/ARCHITECTURE_AND_AUDIT_CASES.md`](./docs/ARCHITECTURE_AND_AUDIT_CASES.md)**.
+See [four engineering case studies](./docs/ARCHITECTURE_AND_AUDIT_CASES.md) for examples and regression coverage.
 
 ---
 
@@ -216,17 +206,17 @@ muse-memory-hub/
 │   ├── cli.mjs                     # Direct CLI (`route | search | capture | review | ingest`)
 │   ├── context-guard-hook.mjs      # Fail-Closed PreToolUse >45-line transcript guard
 │   ├── db.mjs                      # SQLite WAL schema, FTS5 triggers & 12-rule secret redactor
-│   ├── http-server.mjs             # Standalone 48 MiB local REST server (/api/muse/*)
+│   ├── http-server.mjs             # Local REST server with a 48 MiB old-space limit (/api/muse/*)
 │   ├── ingestor.mjs                # Streaming 4-client + Zstd + Markdown ingestor
 │   ├── lifecycle-hook.mjs          # Unified Gemini & Codex incremental injection hook
 │   ├── mcp-server.mjs              # JSON-RPC 2.0 Stdio MCP server (5 whitelisted tools)
 │   ├── muse-catalog.mjs            # Catalog aggregator, lineage folding & 4-wing classifier
 │   ├── muse-config.mjs             # Fail-safe local config & env loader
 │   ├── refine-zh.mjs               # Non-destructive importer cleanup & optional local seeds
-│   ├── relay-engine.mjs            # 64 KiB UTF-8 lossless relay compiler & 4+1 spawn gates
+│   ├── relay-engine.mjs            # 64 KiB UTF-8 relay compiler & 4+1 spawn gates
 │   └── router-core.mjs             # Per-turn vault intersection & path-boundary isolation
 ├── tests/
-│   └── verify-rc2-seal.mjs         # 5-suite / 300+ assertion isolated verification harness
+│   └── verify-rc2-seal.mjs         # Standalone suites and optional Olympus checks
 ├── .env.example
 ├── .gitignore
 ├── LICENSE                         # MIT License
@@ -239,4 +229,4 @@ muse-memory-hub/
 
 ## 8. License
 
-Released under the [MIT License](./LICENSE). Copyright (c) 2026 Ruiming Du (DuRuimig).
+AI coding tools assisted development. Released under the [MIT License](./LICENSE). Copyright (c) 2026 Ruiming Du (DuRuimig).

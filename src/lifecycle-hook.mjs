@@ -293,8 +293,8 @@ try {
           // Strictly require `canSafelyDeleteOld === true` (`verifiedComplete`) before displaying `[已接力可删]` banner (closes C07)
           if (info?.childConversationId && info?.canSafelyDeleteOld === true) {
             const jumpNotice = [
-              `> **[III · MUSE 已自动新建无损继承会话]** 本旧窗口上下文已满载（\`${info.fillPct}%\`），已自动为你创建并初始化好净空新窗口：**[${info.childTitle}](conversation://${info.childConversationId})**。`,
-              `> 100% 原话卷轴、交付产物与缪斯记忆均已通过完整性校验落盘封存——可直接点击切入新窗口继续，本旧会话（已标为 \`[已接力可删]\`）随时删掉也不会丢失任何历史记录。`
+              `> **[III · MUSE 已自动新建接力会话]** 本旧窗口上下文已满载（\`${info.fillPct}%\`），已自动为你创建并初始化好净空新窗口：**[${info.childTitle}](conversation://${info.childConversationId})**。`,
+              `> 已生成接力资料。旧窗口的标记仅代表程序校验通过，请保留原始资料并核对消息、附件与工作进度。`
             ].join('\n');
             injectSteps.push({
               systemMessage: {
@@ -308,7 +308,7 @@ try {
               : '';
             const pendingNotice = [
               `> ⚠️ **[III · MUSE 极限水位保底继承会话已就绪]** 本旧窗口上下文已达 \`${info.fillPct}%\` 极限水位，已为你建立继承新窗口：**[${info.childTitle}](conversation://${info.childConversationId})**。`,
-              `> 因本窗口仍有未完结后台动作${pendingList}，暂**未**标为 \`[已接力可删]\`，请待后台动作跑完落盘后再删除本旧窗口。`
+              `> 因本窗口仍有未完结后台动作${pendingList}，暂**未**标为 \`[已接力可删]\`，请保留原窗口并核对后台任务与交接资料。`
             ].join('\n');
             injectSteps.push({
               systemMessage: {
@@ -374,7 +374,7 @@ try {
                 : '';
             const autoNotice = [
               `> **[III · MUSE 90% 自动新建继承已触发]** 当前窗口已达 **\`${wm.fillPct}%\`**${pureDetail}。`,
-              `> 本轮回复收尾并通过 4 重完整性核验后将**自动为你新建并启动无损继承新会话**（保留 100% 原话与现存代码状态），再将本窗口标为 \`[已接力可删]\`。`
+              `> 本轮回复收尾并通过 4 重完整性核验后将**自动为你新建并启动接力新会话**（含已提取的脱敏消息与文件索引），再将本窗口标为 \`[已接力可删]\`。`
             ].join('\n');
             injectSteps.push({
               systemMessage: {
@@ -389,7 +389,7 @@ try {
               ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at
             `).run(wmKey, '72', nowIso);
 
-            const uiNotice = `> **[III · MUSE 上下文水位哨兵]** 当前窗口已达 **\`${wm.fillPct}%\`**，无损原话接力卷轴已在后台自动同步；达到 **\`90%\`** 时将自动为你新建并继承至净空新会话。`;
+            const uiNotice = `> **[III · MUSE 上下文水位哨兵]** 当前窗口已达 **\`${wm.fillPct}%\`**，会话接力卷轴已在后台自动同步；达到 **\`90%\`** 时将自动为你新建并继承至净空新会话。`;
             injectSteps.push({
               systemMessage: {
                 systemMessage: '',

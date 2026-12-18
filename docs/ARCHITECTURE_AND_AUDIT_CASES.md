@@ -1,26 +1,31 @@
-# MUSE 核心架构契约与对抗性审计缺陷闭环案例集
+# MUSE 架构与回归测试案例
 
-> **Architecture Contracts & Post-Mortem Audit Closure Cases (RC1 → RC2 → v1.0.1)**
-> 本文档提炼自 MUSE 跨模型对抗性代码审计与 `verify-rc2-seal.mjs`（5 大套件 / 34 项审计编号 / 300+ 项确定性断言）的真实工程闭环记录，所有示例路径与标识符均采用通用脱敏沙箱命名。
+本文记录四个开发阶段的具体问题及对应的回归检查。`verify-rc2-seal.mjs` 的一次独立运行通过 5 套测试，执行 304 次断言，覆盖脚本中列出的 34 个内部检查编号。断言次数包含循环，覆盖范围限于脚本中的场景。
+
+## 测量范围
+
+- macOS arm64、Node.js 26.4.0，独立 HTTP 进程的 `ri_phys_footprint` 在一次运行中 6 次采样平均 31.51 MiB，末次 25.35 MiB。未采样的现役进程不能按 0 MiB 解读。数值会随版本、系统负载与采样时机变化。
+- 设置 `OLYMPUS_ROOT` 后，Playwright 和 Chromium 可以追加 11 次界面断言。脚本还会尝试采样已有的 Olympus 守护进程，并将它与临时总线的占用相加。一次联合运行在该项检查中得到 64.51 MiB，超过 55 MiB 阈值。因此这里仅报告独立模式通过。
+- [演示脚本](../scripts/demo-walkthrough.mjs)用重复诊断行扩充合成日志。文件大小只比较 JSONL 与导出的 Markdown。估算词元变化使用样本指定峰值及由字符数估出的输出词元数，这一比例没有计费含义。
 
 ---
 
-## 一、核心工程不变量（Core Architectural Invariants）
+## 一、设计与检查范围
 
-MUSE 在架构设计层强制执行以下 5 条可量化、可由自动化测试证伪的底层不变量：
+以下五项设计分别对应不同的回归检查。
 
-1. **零供应链依赖与 `48 MiB` V8 老生代堆上限（`C11`）**：
+1. **npm 依赖与 V8 老生代限制（`C11`）**
    - `package.json` 严格保持 `0 dependencies` / `0 devDependencies`。
-   - 独立 HTTP 服务与流式接力编译器在 `--expose-gc --max-semi-space-size=2 --max-old-space-size=48` 下运行；面对 `4.5 MiB`（`850` 轮对话 + 单行 `2.6 MiB` 巨型工具输出）的压力日志，实测编译峰值 `heapUsed` 仅 `~18.5 MiB`，GC 后稳态 `< 10 MiB`，静默物理内存 `ri_phys_footprint` `~25.3 MiB`。
-2. **单调隐私锁与零侧信道（`C02 / C03 / C10 / M01`）**：
+   - `--max-old-space-size=48` 限制 V8 老生代。一次独立压力测试中，脚本采到的 `heapUsed` 峰值为 28.61 MiB。整个进程还包括堆外分配和运行时开销。
+2. **隐私锁和计数过滤（`C02 / C03 / C10 / M01`）**
    - `memory_items`、`sessions`、`relay_manifests` 三表均维护 `privacy_lock INTEGER NOT NULL DEFAULT 0`。
    - 状态转移仅允许 `0 -> 1` 单调升级（`MAX(privacy_lock, excluded.privacy_lock)`）：无论是全量重扫、中途转向私密话题的工程会话增量同步，还是手工归入 `SANCTUARY`，一旦加锁，任何降级请求均以 `400 MONOTONIC_PRIVACY_LOCK` 拒绝。
    - 未解锁态下，公开聚合接口强制置 `lockedCount = null`、`wingCounts.sanctuary = null`，且 `totalDatabaseMemories === unlockedCount`（消除总数减法反推侧信道）；访问私密对象或祖先链（最多追溯 64 代）含私密节点的接力卷轴，一律返回与不存在对象逐字节一致的 `404 NOT_FOUND`。
 3. **每轮会话交集鉴权与跨项目路径边界（`C01 / M02`）**：
    - 每次 `autoRouteMemories` 在 `BEGIN IMMEDIATE` 事务中重新计算 `nextPersonal = Boolean(hasRealSessionId && intentAllowsInner && sessionGrantInner)`。缺少真实 `session_id` 或下一轮意图切回 `work_code_research` / `general_chat` 时，立即剥离私密舱权限并覆写 `session_scopes.personal_inner = 0`。
-   - 路径型作用域 `proj:/abs/path` 强制校验规范化目录边界 `normCwd === normProj || normCwd.startsWith(normProj + '/')`，配合 23 个泛目录词屏蔽表与作用域 SHA-1 捕捉主键，杜绝同名模块跨项目串味。
-4. **落盘前全链路凭据掩码清洗（`M12`）**：
-   - 所有记忆捕捉、四端会话摄取、路由审计日志与无损接力卷轴在写入磁盘或 SQLite 前，统一经 `redactSecretsWithCount` 清洗 12 类敏感凭据（PEM 私钥、`sk-*`、`AIza*`、`ghp_*`、`github_pat_*`、`AKIA*`、`xox*-*`、`Bearer`、URL 内嵌密码及键值型 `api_key/secret/password`）。
+   - 路径型作用域 `proj:/abs/path` 强制校验规范化目录边界 `normCwd === normProj || normCwd.startsWith(normProj + '/')`，配合 23 个泛目录词屏蔽表与作用域 SHA-1 捕捉主键，降低同名模块跨项目误匹配的风险。
+4. **凭据匹配与脱敏（`M12`）**
+   - `redactSecretsWithCount` 对支持的凭据模式做替换。用户段落的 SHA-256 在提取并脱敏后计算，用于校验导出的文本。新格式凭据、私人路径、论文内容和普通个人信息仍需人工检查。
 5. **原子文件发布与数据库写事务 I/O 剥离（`M06 / M09 / M18`）**：
    - 接力卷轴与四端客户端配置同步一律采用 `.tmp.<pid>` 写入 + `fsyncSync` + 读回校验 + `.prev`/`.bak` 备份 + `renameSync` 原子替换；全量历史摄取将全部磁盘与 Zstd 解压 I/O 移出 SQLite 写事务，按 50 条短事务分批提交，杜绝长事务锁库。
 
@@ -31,12 +36,12 @@ MUSE 在架构设计层强制执行以下 5 条可量化、可由自动化测试
 ### 案例 1：跨 `64 KiB` 流式切块截断多字节 UTF-8 字符产生 `U+FFFD` 乱码（Audit ID: `C06`）
 
 - **问题发现**：
-  在 RC1 对超长中英文混合 JSONL 会话日志执行 `64 KiB` 定长缓冲区流式扫描时，偶发出现个别汉字或 4 字节 Emoji 变成替换符 ``（`U+FFFD`），导致卷轴中的用户原话 SHA-256 与原始输入不一致，违反“100% 逐字节无损原话”契约。
+  在 RC1 按 64 KiB 分块扫描中英文混合 JSONL 时，个别汉字或 Emoji 变成 `U+FFFD` 替换符，导致跨块文本与预期内容不一致。
 - **根因定位**：
   旧版流式读取器对每次 `fs.readSync(fd, buf, 0, 65536, pos)` 读出的裸 `Buffer` 直接调用 `buf.subarray(0, bytesRead).toString('utf8')`。UTF-8 中汉字占 3 字节、Emoji 占 4 字节；当某个多字节字符恰好横跨第 `65,536` 字节块边界时，前半部分尾字节与后半部分首字节被拆成两次孤立解码，V8 解码器各自输出 `U+FFFD`。此外，旧版提取 `<USER_REQUEST>` 时调用了 `.trim()`，意外抹除了用户原话首尾有意义的缩进空格与制表符。
 - **修复方案**：
   1. 在 [`src/relay-engine.mjs`](../src/relay-engine.mjs)（`streamJsonlFileSync`）与 [`src/ingestor.mjs`](../src/ingestor.mjs)（`streamJsonlLinesSync`）中引入 Node 标准库有状态解码器 `new StringDecoder('utf8')`：跨块未完结的残余 UTF-8 字节自动暂存于解码器内部状态机，与下一块首字节拼接后再输出完整码点，流结束时调 `decoder.end()` 冲刷尾块。
-  2. 重构 `extractVerbatimUserPrompt`：仅剥离外层包装标签自带的单换行 `<USER_REQUEST>\r?\n` 与 `\r?\n</USER_REQUEST>`，严禁 `.trim()`，对每轮提取结果记录精确字节数与 `SHA-256` 锚点。
+  2. `extractVerbatimUserPrompt` 处理外层标签和元数据，保留消息内的空白，并对脱敏文本记录字节数与 SHA-256。
 - **自动化验证**：
   [`tests/verify-rc2-seal.mjs`](../tests/verify-rc2-seal.mjs) **Suite 2** 构造 `2,500` 行、`> 260 KiB` 含密集 3 字节汉字与 4 字节 Emoji（`🧪🧬🏛️✨`）及首尾空白/制表符的 JSONL 文件，连续跨越 4 个以上 `64 KiB` 边界流式解析，实测 **`2500 / 2500` 行逐字符精确相等，`U+FFFD` 计数严格为 `0`**。
 
@@ -49,7 +54,7 @@ MUSE 在架构设计层强制执行以下 5 条可量化、可由自动化测试
 - **根因定位**：
   将“人类在 UI 窗口中的短期阅览授权”与“某个具体 AI 会话的上下文注入授权”混用在同一套全局状态键上，缺少**主体绑定（Subject Binding）**与**职责分表**。
 - **修复方案**：
-  1. **物理分表（[`src/db.mjs`](../src/db.mjs) + [`src/auth-policy.mjs`](../src/auth-policy.mjs)）**：新增专用于桌面/HTTP 阅览端的 `ui_window_tokens` 表（仅落盘 32 字节随机令牌的 `SHA-256` 哈希、窗口 ID 与默认 15 分钟过期时间戳 `expires_ms`），彻底删除全局 `pending_session_patch`。窗口解锁仅更新该 `X-Muse-Window-Token` 对应的 `allow_inner = 1`，绝不触碰 AI 会话的 `session_scopes`。
+  1. **分表（[`src/db.mjs`](../src/db.mjs) + [`src/auth-policy.mjs`](../src/auth-policy.mjs)）**：新增专用于桌面/HTTP 阅览端的 `ui_window_tokens` 表（仅落盘 32 字节随机令牌的 `SHA-256` 哈希、窗口 ID 与默认 15 分钟过期时间戳 `expires_ms`），彻底删除全局 `pending_session_patch`。窗口解锁仅更新该 `X-Muse-Window-Token` 对应的 `allow_inner = 1`，绝不触碰 AI 会话的 `session_scopes`。
   2. **定向绑定与每轮交集降级（[`src/router-core.mjs`](../src/router-core.mjs)）**：`toggleVaultSwitch` 对任何未显式绑定 `targetClient + targetSessionId` 的私密舱开启请求直接抛出 `UNBOUND_PERSONAL_INNER_FORBIDDEN`；AI 路由热路径每轮强制按当前意图取交集，一旦切回工程意图立即清零 `session_scopes.personal_inner`。
 - **自动化验证**：
   `verify-rc2-seal.mjs` **Suite 1** 同时签发 `Window A`（已解锁）与 `Window B`（锁定）双令牌，并发发起无令牌请求、跨项目科研会话 B、日常会话 C、无 `session_id` 情感请求及会话内“心绪轮 → 代码轮”切换，全链路HTTP + 5 个 MCP 工具实测私密金丝雀 `CANARY_PRIV_RC2_9F3A` **泄漏数为 `0`**。
@@ -63,10 +68,10 @@ MUSE 在架构设计层强制执行以下 5 条可量化、可由自动化测试
 - **根因定位**：
   仅检查主会话顶层 `runState === 'RUN_STATE_IDLE'` 属于“表观空闲（Apparent Idle）”，未区分“回合真正结束（True Quiescence）”与“挂起等待异步 I/O 或子代理回调（Suspended on Async Activity）”。
 - **修复方案**：
-  1. 在 [`src/relay-engine.mjs`](../src/relay-engine.mjs) 实现 `< 2 ms` 纯本地同步文件系统探针 `inspectConversationAsyncActivitySync`：扫描会话 `.system_generated/{tasks,steps,messages}` 目录，精准识别在途非守护后台命令（区分中途 `"Background command is still running..."` 提醒与终态退出回执，豁免 `IsDaemon: true` 常驻服务）、`messages/undelivered/` 高优待投递唤醒消息及 `900 ms` 唤醒过渡窗口；并联动 `inspectConversationQuiescence` 实时核查 `SUBAGENT_STATE_ALIVE` 子代理是否处于 `RUN_STATE_RUNNING`。
+  1. 在 [`src/relay-engine.mjs`](../src/relay-engine.mjs) 实现本地同步文件系统探针 `inspectConversationAsyncActivitySync`：扫描会话 `.system_generated/{tasks,steps,messages}` 目录，精准识别在途非守护后台命令（区分中途 `"Background command is still running..."` 提醒与终态退出回执，豁免 `IsDaemon: true` 常驻服务）、`messages/undelivered/` 高优待投递唤醒消息及 `900 ms` 唤醒过渡窗口；并联动 `inspectConversationQuiescence` 实时核查 `SUBAGENT_STATE_ALIVE` 子代理是否处于 `RUN_STATE_RUNNING`。
   2. 在 `< 99%` 水位区间若检测到任一活跃异步项，`processRelayJob` 自动将租约无损退回 `pending`（`deferred: true`，零消耗重试次数），由 [`src/auto-relay-watcher.mjs`](../src/auto-relay-watcher.mjs) 持续守候至连续两次静默确认后再执行 **Gate 0 → Gate 4** 封卷交接；仅当水位触及 `>= 99%` 极限阈值时允许应急保底建窗，同时强制置 `canSafelyDeleteOld = false` 绝不误标旧窗可删。
 - **自动化验证**：
-  `verify-rc2-seal.mjs` **Suite 3** 完整模拟后台命令运行中、子代理存活运行中、待投递唤醒消息及 `>= 99%` 应急阈值场景，验证抢跑率为 `0` 且收尾后自动派生幂等收敛。
+  `verify-rc2-seal.mjs` 的 Suite 3 检查后台命令、子代理、待投递消息与 `>= 99%` 的应急路径。常规路径会推迟交接，应急路径可能提前生成下一窗口。
 
 ---
 
@@ -83,4 +88,4 @@ MUSE 在架构设计层强制执行以下 5 条可量化、可由自动化测试
   2. **流生命周期闭环（[`src/http-server.mjs`](../src/http-server.mjs)）**：重构为 `rs.once('open')` + `stream.pipeline(rs, res, cb)` + `res.on('close', () => { if (!rs.destroyed) rs.destroy(); })`。
 - **自动化验证**：
   - `verify-rc2-seal.mjs` **Suite 4** 故意向 `sessions_fts` 注入幽灵孤儿行后运行全量摄取与迁移，实测 **`orphan = 0, missing = 0, duplicate = 0`**；
-  - `verify-rc2-seal.mjs` **Suite 5** 在 `--max-old-space-size=48` 子进程内连续发起 **25 次**读首块即 `req.destroy()` 的并发中断压测，子进程打开 FD 数从基线 `20` 精确回到 `20`（**`leakedFds = 0`**）。
+  - Suite 5 中止文件流后比较文件描述符计数，独立测试记录为 `leakedFds = 0`，仅代表本组中止请求的结果。

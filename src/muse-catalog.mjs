@@ -2202,7 +2202,7 @@ export function getMuseItemDetail(key = '', { callerAllowInner = false } = {}) {
               `我们接续历史${isAcademy ? '科研' : ''}会话 \`${cidLower}\`（分龛：${WING_META[wing].zh}${s.cwd ? ` · 工作区：\`${s.cwd}\`` : ''}）继续推进。`,
               RESEARCH_HANDOFF_VERBATIM_CLAUSE,
               `- 前序核心结论摘要：${summaryClean.replace(/\n+/g, ' ')}`,
-              `1. 请直接用 \`read_file\` 读取 MUSE 已提纯的「100% 用户原话 + 终版结论 + 磁盘真值索引」无损接力卷轴：\`${relayPath}\`（严禁读取原始 \`transcript*.jsonl\`）；`,
+              `1. 请直接用 \`read_file\` 读取 MUSE 已提纯的「脱敏用户消息 + 终版结论 + 文件索引」接力卷轴：\`${relayPath}\`（严禁读取原始 \`transcript*.jsonl\`）；`,
               `2. 对照磁盘现存终版代码/文档只读核实当前状态（严禁只输出“已完整读取、已核对”之类的空洞回执），承接上一窗口最后一轮收尾对话与结论，完整汇报你对当前工作的理解、我们已经做了哪些事以及后面还要做什么事，确认无理解偏差后再按我的指示继续推进。`
             ].join('\n')
           : [

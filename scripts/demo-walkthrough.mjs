@@ -2,11 +2,11 @@
 /**
  * MUSE Memory Hub (`muse-memory-hub`) — Interactive 30-Second Sandbox Walkthrough (`npm run demo`)
  *
- * Runs 100% inside an ephemeral `os.tmpdir()` SQLite + filesystem sandbox (zero production writes,
- * zero external API calls, zero npm dependencies) and demonstrates MUSE's 4 core engineering pillars:
- *   1. Four-Vault Physical Isolation & Zero Count Side-Channel (`personal_inner` Fail-Closed)
+ * Uses synthetic fixtures, a temporary SQLite database and filesystem sandbox.
+ * The four scenarios cover:
+ *   1. Vault filtering and hidden counts (`personal_inner` Fail-Closed)
  *   2. Same-Name Module Cross-Project De-Contamination (`proj-alpha/auth` vs `proj-beta/auth`)
- *   3. Zero-Hallucination Deterministic Lossless Session Relay (95%+ noise stripped, 100% verbatim SHA-256)
+ *   3. Transcript filtering and SHA-256 checks on redacted user messages
  *   4. `PreToolUse` Fail-Closed Raw Transcript Explosion Guard (`> 45` lines denied, `<= 45` lines allowed)
  */
 
@@ -182,7 +182,7 @@ async function main() {
 
   try {
     console.log('========================================================================================');
-    console.log('  MUSE Memory Hub (`muse-memory-hub`) — Zero-Dependency Sandbox Demo Walkthrough');
+    console.log('  MUSE Memory Hub (`muse-memory-hub`) — Sandbox demo with synthetic sessions');
     console.log(`  Ephemeral Sandbox: ${sandboxRoot}`);
     console.log('========================================================================================');
 
@@ -294,7 +294,7 @@ async function main() {
     }
 
     // =========================================================================
-    // SCENE 1: Four-Vault Physical Isolation & Zero Count Side-Channel
+    // SCENE 1: Vault filtering and hidden counts
     // =========================================================================
     const codeRoute = autoRouteMemories({
       intent: 'work_code_research',
@@ -341,31 +341,31 @@ async function main() {
     assert(!downgradeTurn2.unlocked_vaults.includes('personal_inner'));
 
     printTable(
-      'Scene ① · Four-Vault Physical Isolation & Zero Side-Channel (`personal_inner`)',
+      'Scene ① · Vault filtering and hidden counts (`personal_inner`)',
       ['Request Context', 'Unlocked Vaults', 'Private Canary Leak', 'Side-Channel / Auth Verdict'],
       [
         [
           'Coding Turn (`work_code_research`)',
           codeRoute.unlocked_vaults.join(', '),
-          '0 bytes (Blocked)',
-          'personal_inner physically isolated'
+          'Canary absent',
+          'personal_inner excluded'
         ],
         [
           'Archive Search (`includePersonalInner:true`)',
           'raw_archive (public only)',
-          '0 bytes (0 hits)',
+          '0 hits',
           'Escalation denied without session grant'
         ],
         [
           'Locked Catalog & Direct Item Probe',
           'core, academy, atelier',
-          '0 bytes (Blocked)',
+          'Canary absent',
           `lockedCount=null, item=${lockedItemStatus}`
         ],
         [
           'Personal Turn 1 -> Coding Turn 2',
           `${innerTurn1.unlocked_vaults.includes('personal_inner') ? 'Unlocked' : 'Locked'} -> ${downgradeTurn2.unlocked_vaults.join(', ')}`,
-          'Turn 2: 0 bytes',
+          'Turn 2: locked',
           'Auto-stripped on intent switch (C01)'
         ]
       ]
@@ -449,7 +449,7 @@ async function main() {
     );
 
     // =========================================================================
-    // SCENE 3: Zero-Hallucination Deterministic Lossless Session Relay
+    // SCENE 3: Synthetic transcript and redacted relay
     // =========================================================================
     const rawDebugPath = path.join(brainRoot, CID_DEBUG, '.system_generated', 'logs', 'transcript_full.jsonl');
     const rawBytes = fs.statSync(rawDebugPath).size;
@@ -464,30 +464,36 @@ async function main() {
     assert(!relayMarkdown.includes('demoSecretPayload998877'), 'Bearer token secret automatically redacted');
     assert(relayMarkdown.includes('Bearer [REDACTED]'), 'Redaction marker present');
     assert(parsedTurns[1].text.includes('流形几何') && parsedTurns[1].text.includes('🧪🏛️✨'));
-    assert(parsedTurns[1].text.endsWith('\t'), 'Trailing tab character preserved 100% verbatim');
+    assert(parsedTurns[1].text.endsWith('\t'), 'Trailing tab character preserved');
     const byteReductionPct = (((rawBytes - relay.relayBytes) / rawBytes) * 100).toFixed(1);
 
     printTable(
-      'Scene ③ · Deterministic Lossless Session Relay (Zero LLM Summarization Hallucination)',
-      ['Metric', 'Raw IDE `transcript_full.jsonl`', 'MUSE Lossless Relay Scroll (`.md`)', 'Verification Guarantee'],
+      'Scene ③ · Synthetic transcript with repeated tool logs and a redacted Markdown relay',
+      ['Metric', 'Synthetic JSONL', 'Relay Markdown', 'Sample result'],
       [
         [
-          'Payload Size / Tokens',
-          `${(rawBytes / 1024).toFixed(1)} KiB (~248,000 peak tokens)`,
-          `${(relay.relayBytes / 1024).toFixed(1)} KiB (~${relay.relayTokens} tokens)`,
-          `${relay.estimatedContextReductionPct}% token bloat stripped (${byteReductionPct}% bytes)`
+          'File size',
+          `${(rawBytes / 1024).toFixed(1)} KiB`,
+          `${(relay.relayBytes / 1024).toFixed(1)} KiB`,
+          `${byteReductionPct}% fewer bytes (JSONL vs Markdown)`
         ],
         [
-          'User Prompts Fidelity',
+          'Token estimate',
+          `${relay.observedPeakTokens.toLocaleString('en-US')} preset peak in fixture`,
+          `~${relay.relayTokens} estimated from characters`,
+          `${relay.estimatedContextReductionPct}% below preset peak (no billing data)`
+        ],
+        [
+          'Redacted messages',
           '2 turns (indentation, CJK, Emoji, trailing \\t)',
-          `${parsedTurns.length}/${parsedTurns.length} verbatim anchors verified`,
-          '100% byte-for-byte SHA-256 parity'
+          `${parsedTurns.length}/2 attached digests checked`,
+          'SHA-256 matches exported text'
         ],
         [
           'Credential Hygiene',
-          '1 raw JWT Bearer token in Turn 1',
+          '1 synthetic bearer token in Turn 1',
           `${relay.redactedSecretsCount} secret masked -> Bearer [REDACTED]`,
-          '0 raw credentials persisted on disk'
+          'Sample token absent from Markdown'
         ]
       ]
     );
@@ -531,7 +537,7 @@ async function main() {
           'read_file({ Path }) — Unbounded full dump',
           '∞ (All lines)',
           'DENY (Fail-Closed)',
-          'Blocks 248k-token dump; redirects to lossless `.md` relay'
+          'Rejects unbounded read of matched transcript'
         ],
         [
           'read_file({ Path, StartLine: 1, EndLine: 120 })',
@@ -550,7 +556,7 @@ async function main() {
 
     const elapsedMs = Math.round(performance.now() - t0);
     console.log('\n========================================================================================');
-    console.log(`  ALL 4 MUSE SHOWCASE SCENES VERIFIED & PASSED IN ${elapsedMs} ms (0 production files touched).`);
+    console.log(`  4 synthetic scenarios passed in ${elapsedMs} ms.`);
     console.log('========================================================================================\n');
   } finally {
     fs.rmSync(sandboxRoot, { recursive: true, force: true });

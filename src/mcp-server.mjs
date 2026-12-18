@@ -118,7 +118,7 @@ const TOOLS = [
   {
     name: 'memory_get_handoff',
     description:
-      'Compile or retrieve a lossless verbatim relay scroll (100% user original prompts + final turn conclusions + live disk truth files, stripping 95%+ construction waste) for a previous Antigravity conversation. Omit conversation_id to automatically target the most recent previous conversation.',
+      'Compile or retrieve a handoff document (redacted user messages, final replies and a file index) for a previous Antigravity conversation. Omit conversation_id to automatically target the most recent previous conversation.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -286,7 +286,7 @@ rl.on('line', line => {
         const { markdown: _omitMd, ...meta } = compiled;
         payload = {
           ...meta,
-          instruction: `请直接用 read_file 读取无损接力卷轴：${compiled.relayFilePath}（严禁读取原始 transcript.jsonl）。`
+          instruction: `请直接用 read_file 读取接力卷轴：${compiled.relayFilePath}（严禁读取原始 transcript.jsonl）。`
         };
       } else {
         const unknownErr = new Error(`Unknown tool: ${name}`);

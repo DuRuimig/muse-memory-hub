@@ -4,9 +4,9 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.5.0"
+    "node": "^22.15.0 || >=23.8.0"
   },
-  "description": "MUSE — Zero-dependency 4-vault isolated AI Agent memory hub & deterministic 100% verbatim lossless session relay engine (MCP + Hooks + SQLite FTS5).",
+  "description": "MUSE is a local SQLite memory hub for AI coding tools with project-scoped search and redacted Markdown handoffs for Gemini sessions.",
   "scripts": {
     "test": "node --no-warnings tests/verify-rc2-seal.mjs",
     "demo": "node --no-warnings scripts/demo-walkthrough.mjs",
