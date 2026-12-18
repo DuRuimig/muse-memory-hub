@@ -5,6 +5,8 @@
 > **Zero-dependency, four-vault physically isolated AI Agent memory bus & deterministic 100% verbatim lossless session relay engine.**
 > Built natively on Node.js 22+ (`node:sqlite` WAL + Trigram FTS5, `node:zlib` Zstandard, JSON-RPC 2.0 Stdio MCP) with **`0` third-party npm packages**, **`< 26 MiB` silent resident footprint**, and **300+ deterministic sandbox assertions**.
 
+![MUSE Memory Urn & Bilingual Marginalia View (when paired with Olympus Sanctum UI)](./docs/screenshots/muse-sanctum-urn.png)
+
 ---
 
 ## 1. Why MUSE? (Real Context-Engineering Pain Points Solved)

@@ -5,6 +5,8 @@
 > **零第三方依赖、四舱物理隔离的跨端 AI Agent 记忆总线与 100% 用户原话确定性无损接力引擎。**
 > 基于 Node.js 22+ 原生标准库构建（`node:sqlite` WAL + Trigram FTS5、`node:zlib` Zstandard、JSON-RPC 2.0 Stdio MCP），全栈 **`0` 个 npm 依赖**、静默物理内存占用 **`< 26 MiB`**，内置 **5 大隔离测试套件（300+ 项确定性断言）**。
 
+![MUSE 刚体记忆圣瓮与双语手札界面（联动 Olympus 可视化内殿实机画面）](./docs/screenshots/muse-sanctum-urn.png)
+
 ---
 
 ## 一、解决的核心上下文工程痛点（Why MUSE?）
